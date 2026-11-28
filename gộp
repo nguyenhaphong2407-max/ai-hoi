@@ -1,0 +1,593 @@
+import os
+import sys
+import json
+import time
+import asyncio
+import random
+import base64
+import re
+import gc
+import subprocess
+
+IS_TERMUX = ("com.termux" in os.environ.get("PREFIX", "")
+             or os.environ.get("TERMUX_VERSION") is not None
+             or "ANDROID_ROOT" in os.environ and "ANDROID_DATA" in os.environ)
+
+def _ensure(pkgs, skip_termux=None):
+    skip = set(skip_termux or [])
+    miss = []
+    for p in pkgs:
+        if p in skip and IS_TERMUX:
+            continue
+        n = p.replace("-", "_").split("==")[0]
+        try: __import__(n)
+        except ImportError: miss.append(p)
+    if miss:
+        print(f"[*] cài: {miss}")
+        try:
+            subprocess.check_call([sys.executable,"-m","pip","install","-q",*miss],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            try:
+                subprocess.check_call([sys.executable,"-m","pip","install","--user","-q",*miss],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                print(f"[!] cài lỗi {miss} — thử: pip install {' '.join(miss)}")
+                if IS_TERMUX:
+                    print("[!] Termux cần: pkg install python rust clang libffi openssl")
+
+_ensure(["aiohttp", "websockets"])
+_ensure(["curl_cffi"], skip_termux=["curl_cffi"])
+
+try:
+    from curl_cffi.requests import AsyncSession
+    HAS_CURL = True
+except ImportError:
+    HAS_CURL = False
+    AsyncSession = None
+
+import aiohttp
+import websockets
+
+R="\033[0m"; B="\033[1m"; DIM="\033[2m"
+W1="\033[38;5;255m"
+W2="\033[38;5;253m"
+G1="\033[38;5;251m"
+G2="\033[38;5;249m"
+G3="\033[38;5;247m"
+G4="\033[38;5;245m"
+G5="\033[38;5;243m"
+G6="\033[38;5;240m"
+G7="\033[38;5;238m"
+GR="\033[38;5;114m"
+RD="\033[38;5;203m"
+YL="\033[38;5;220m"
+CY="\033[38;5;51m"
+MG="\033[38;5;201m"
+
+rd=W1; rdk=G3; rdp=G6; bk=G7; gy=G4; wh=W1; yl=YL; gr=GR
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATE = {"fake_soan": False}
+
+class Resp:
+    def __init__(self, r, is_curl):
+        self.r = r
+        self.is_curl = is_curl
+    @property
+    def status_code(self):
+        return self.r.status_code if self.is_curl else self.r.status
+    async def json(self):
+        return self.r.json() if self.is_curl else await self.r.json()
+    async def text(self):
+        return self.r.text if self.is_curl else await self.r.text()
+
+class HTTPClient:
+    def __init__(self, impersonate=None):
+        self.impersonate = impersonate
+        self.is_curl = HAS_CURL
+        self.sess = None
+    async def __aenter__(self):
+        if self.is_curl:
+            self.sess = AsyncSession(impersonate=self.impersonate, verify=False)
+            await self.sess.__aenter__()
+        else:
+            self.sess = aiohttp.ClientSession()
+            await self.sess.__aenter__()
+        return self
+    async def __aexit__(self, *a):
+        try:
+            await self.sess.__aexit__(*a)
+        except Exception:
+            pass
+    async def get(self, url, headers=None, timeout=15):
+        if self.is_curl:
+            r = await self.sess.get(url, headers=headers, timeout=timeout)
+            return Resp(r, True)
+        r = await self.sess.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=timeout))
+        return Resp(r, False)
+    async def post(self, url, headers=None, data=None, json=None, timeout=15):
+        if self.is_curl:
+            r = await self.sess.post(url, headers=headers, data=data, json=json, timeout=timeout)
+            return Resp(r, True)
+        r = await self.sess.post(url, headers=headers, data=data, json=json,
+                                  timeout=aiohttp.ClientTimeout(total=timeout))
+        return Resp(r, False)
+
+def resolve_file(p):
+    if not p: return None
+    p = p.strip().strip('"').strip("'")
+    candidates = []
+    if os.path.isabs(p):
+        candidates.append(p)
+    else:
+        candidates.append(os.path.abspath(p))
+        candidates.append(os.path.join(os.getcwd(), p))
+        candidates.append(os.path.join(BASE_DIR, p))
+        candidates.append(os.path.join(BASE_DIR, os.path.basename(p)))
+    for c in candidates:
+        if c and os.path.exists(c) and os.path.isfile(c):
+            return os.path.abspath(c)
+    return None
+
+def read_text_file(path):
+    for enc in ("utf-8-sig","utf-8","latin-1","cp1252"):
+        try:
+            with open(path,"r",encoding=enc,errors="strict") as f:
+                return f.read().replace("\r\n", "\n").replace("\r", "\n")
+        except UnicodeDecodeError:
+            continue
+        except Exception:
+            continue
+    try:
+        with open(path,"rb") as f:
+            return f.read().decode("utf-8","ignore").replace("\r\n", "\n").replace("\r", "\n")
+    except Exception:
+        return ""
+
+def cl():
+    if os.name == "nt":
+        os.system("cls")
+    else:
+        os.system("clear")
+
+def fake_badge():
+    if STATE["fake_soan"]: return f"{GR}ON {R}"
+    return f"{RD}OFF{R}"
+
+def engine_tag():
+    if HAS_CURL: return f"{G4}curl_cffi{R}"
+    if IS_TERMUX: return f"{YL}aiohttp{R} {G5}(termux){R}"
+    return f"{YL}aiohttp{R}"
+
+def bn(quick=False):
+    cl()
+    print()
+    print(f"  {W1}{B}██╗  ██╗ █████╗     ██████╗ ██╗  ██╗ ██████╗  ██████╗{R}")
+    print(f"  {W2}{B}██║  ██║██╔══██╗    ██╔══██╗██║  ██║██╔═══██╗██╔════╝{R}")
+    print(f"  {G1}{B}███████║███████║    ██████╔╝███████║██║   ██║██║  ███╗{R}")
+    print(f"  {G2}{B}██╔══██║██╔══██║    ██╔═══╝ ██╔══██║██║   ██║██║   ██║{R}")
+    print(f"  {G3}{B}██║  ██║██║  ██║    ██║     ██║  ██║╚██████╔╝╚██████╔╝{R}")
+    print(f"  {G4}{B}╚═╝  ╚═╝╚═╝  ╚═╝    ╚═╝     ╚═╝  ╚═╝ ╚═════╝  ╚═════╝{R}")
+    print()
+    print(f"  {G6}╭──────────────────────────────────────────────╮{R}")
+    print(f"  {G6}│{R}  {MG}HPG TOOL{R}  {G5}·{R}  {G4}v7{R}  {G5}·{R}  {engine_tag()}              {G6}│{R}")
+    print(f"  {G6}│{R}  {G4}fake soạn: {fake_badge()}                            {G6}│{R}")
+    print(f"  {G6}╰──────────────────────────────────────────────╯{R}")
+    print()
+    print(f"  {CY}[ HPG TOOL ]{R} {G4}[1]{R}  {W2}treo room{R}")
+    print(f"  {CY}[ HPG TOOL ]{R} {G4}[2]{R}  {W2}join token{R}")
+    print(f"  {CY}[ HPG TOOL ]{R} {G4}[3]{R}  {W2}treo nhây{R}")
+    print(f"  {CY}[ HPG TOOL ]{R} {G4}[4]{R}  {W2}treo ngôn{R}")
+    print(f"  {CY}[ HPG TOOL ]{R} {G4}[5]{R}  {W2}fake soạn{R}")
+    print(f"  {CY}[ HPG TOOL ]{R} {G4}[0]{R}  {G3}thoát{R}")
+    print()
+
+def ask(p):
+    try: v=input(p).strip()
+    except EOFError: raise SystemExit(0)
+    if v=="0": raise SystemExit(0)
+    return v
+
+def yn(p):
+    while True:
+        v=ask(f"  {CY}[ HPG TOOL ]{R} {W2}{p} (i/n):{R} ").lower()
+        if v in ("i","y","yes"): return True
+        if v in ("n","no"): return False
+        print(f"  {RD}[ HPG TOOL ]{R} {G4}chỉ i hoặc n{R}")
+
+CV=[("131.0.0.0","131","chrome131"),("124.0.0.0","124","chrome124"),
+    ("123.0.0.0","123","chrome123"),("120.0.0.0","120","chrome120"),
+    ("110.0.0.0","110","chrome110")]
+ET=["edge101","edge99"]
+TMO=15
+API="https://discord.com/api/v10"
+
+def rh(n=32): return os.urandom(n//2).hex()
+def ru(): return f"{rh(8)}={rh(4)}={rh(4)}={rh(4)}={rh(12)}"
+
+class CP:
+    def __init__(s):
+        s.vf,s.vm,s.imp=random.choice(CV)
+        s.ie=random.random()<0.25
+        if s.ie:
+            s.imp=random.choice(ET)
+            s.ua=f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{s.vf} Safari/537.36 Edg/{s.vf}"
+        else:
+            s.ua=f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{s.vf} Safari/537.36"
+        s.bn=random.randint(320000,340000); s.clid=ru(); s.chsid=ru()
+        s.loc=random.choice(["en-US","en-GB"])
+        s.tz=random.choice(["Asia/Ho_Chi_Minh","Asia/Bangkok","Asia/Singapore"])
+    def sp(s):
+        d={"os":"Windows","browser":"Chrome" if not s.ie else "Edge","device":"",
+           "system_locale":s.loc,"browser_user_agent":s.ua,"browser_version":s.vf,
+           "os_version":"10","referrer":"","referring_domain":"",
+           "referrer_current":"","referring_domain_current":"",
+           "release_channel":"stable","client_build_number":s.bn,
+           "client_event_source":None,"has_client_mods":False,
+           "client_launch_id":s.clid,"client_heartbeat_session_id":s.chsid}
+        return base64.b64encode(json.dumps(d,separators=(',',':')).encode()).decode()
+    def sc(s):
+        if s.ie: return f'"Microsoft Edge";v="{s.vm}", "Chromium";v="{s.vm}", "Not_A Brand";v="24"'
+        return f'"Google Chrome";v="{s.vm}", "Chromium";v="{s.vm}", "Not_A Brand";v="24"'
+    def hd(s,tk):
+        return {"Accept":"*/*","Accept-Language":f"{s.loc},en;q=0.9",
+                "Authorization":tk,"Content-Type":"application/json","User-Agent":s.ua,
+                "X-Super-Properties":s.sp(),"X-Discord-Locale":s.loc,
+                "X-Discord-Timezone":s.tz,"X-Debug-Options":"bugReporterEnabled",
+                "Origin":"https://discord.com","Referer":"https://discord.com/channels/@me",
+                "Sec-Fetch-Dest":"empty","Sec-Fetch-Mode":"cors","Sec-Fetch-Site":"same-origin",
+                "Sec-CH-UA":s.sc(),"Sec-CH-UA-Mobile":"?0","Sec-CH-UA-Platform":'"Windows"',
+                "Priority":"u=1, i","DNT":"1"}
+
+def get_tokens():
+    print(f"  {G4}nhập token (mỗi dòng 1), gõ 'done' kết thúc{R}")
+    tks=[]
+    while True:
+        v=input(f"  {CY}[ HPG TOOL ]{R} {W2}token:{R} ").strip()
+        if v.lower()=="done": break
+        if v: tks.append(v)
+    return tks
+
+def get_file(label, optional=False):
+    while True:
+        v = ask(f"  {CY}[ HPG TOOL ]{R} {W2}{label}:{R} ")
+        if not v:
+            if optional: return None
+            print(f"  {RD}[ HPG TOOL ]{R} {G4}cần file{R}"); continue
+        rp = resolve_file(v)
+        if rp:
+            print(f"  {GR}[ HPG TOOL ]{R} {G3}đọc: {rp}{R}")
+            return rp
+        print(f"  {RD}[ HPG TOOL ]{R} {G4}không thấy: {v}{R}")
+        print(f"  {G4}  đã thử: {os.path.abspath(v)}{R}")
+        print(f"  {G4}  và:    {os.path.join(BASE_DIR, v)}{R}")
+        print(f"  {G4}  folder tool: {BASE_DIR}{R}")
+        if optional:
+            print(f"  {G4}  (Enter trống bỏ qua){R}")
+
+def get_delay(tks):
+    dly={}
+    for i,t in enumerate(tks,1):
+        while True:
+            try:
+                v=ask(f"  {CY}[ HPG TOOL ]{R} {W2}token [{i}/{len(tks)}] delay:{R} ") or "2"
+                dly[t]=float(v); break
+            except: print(f"  {RD}[ HPG TOOL ]{R} {G4}số không hợp lệ{R}")
+    return dly
+
+async def chk(tk,cp):
+    try:
+        async with HTTPClient(impersonate=cp.imp) as ss:
+            r=await ss.get(f"{API}/users/@me",headers=cp.hd(tk),timeout=TMO)
+            if r.status_code==200:
+                d=await r.json(); return bool(d.get("id") and d.get("username"))
+            if r.status_code==403: return True
+            return False
+    except Exception: return False
+
+async def verify_all(tks):
+    print(f"  {YL}[ HPG TOOL ]{R} {G4}verify {len(tks)} token...{R}")
+    cps={t:CP() for t in tks}
+    res=await asyncio.gather(*[chk(t,cps[t]) for t in tks])
+    vld=[t for t,o in zip(tks,res) if o]
+    print(f"  {GR}[ HPG TOOL ]{R} {G4}hợp lệ {len(vld)}/{len(tks)}{R}")
+    return vld,cps
+
+class VoiceHold:
+    def __init__(s,tk,ch,mu,de,st):
+        s.tk=tk.strip(); s.ch=str(ch).strip()
+        s.mu=mu; s.de=de; s.st=st; s.gid=None
+    async def id_guild(s):
+        async with aiohttp.ClientSession() as ses:
+            async with ses.get(f"{API}/channels/{s.ch}",
+                                headers={"Authorization":s.tk},
+                                timeout=aiohttp.ClientTimeout(total=10)) as r:
+                if r.status==200:
+                    d=await r.json(); s.gid=d.get("guild_id"); return True
+                return False
+    async def run(s):
+        if not await s.id_guild():
+            print(f"  {RD}[ HPG TOOL ]{R} {G4}{s.tk[:10]}... không lấy guild{R}"); return
+        gw="wss://gateway.discord.gg/?v=10&encoding=json"
+        while True:
+            hb=None
+            try:
+                async with websockets.connect(gw,origin="https://discord.com") as ws:
+                    hel=json.loads(await ws.recv())
+                    hbi=hel['d']['heartbeat_interval']/1000
+                    async def hb_loop():
+                        try:
+                            while True:
+                                await asyncio.sleep(hbi)
+                                await ws.send(json.dumps({"op":1,"d":None}))
+                        except: pass
+                    hb=asyncio.create_task(hb_loop())
+                    await ws.send(json.dumps({"op":2,"d":{
+                        "token":s.tk,
+                        "properties":{"os":"Windows","browser":"Chrome","device":""},
+                        "presence":{"status":"online","afk":False}}}))
+                    await ws.send(json.dumps({"op":4,"d":{
+                        "guild_id":s.gid,"channel_id":s.ch,
+                        "self_mute":s.mu,"self_deaf":s.de,
+                        "self_video":s.st,"self_stream":s.st}}))
+                    print(f"  {GR}[ HPG TOOL ]{R} {G4}{s.tk[:12]}... treo room{R}")
+                    while True:
+                        msg=await ws.recv()
+                        d=json.loads(msg)
+                        if d.get("op") in (7,9):
+                            print(f"  {YL}[ HPG TOOL ]{R} {G4}{s.tk[:10]}... reconnect{R}")
+                            break
+            except Exception: pass
+            finally:
+                if hb and not hb.done(): hb.cancel()
+            await asyncio.sleep(15)
+
+async def join_one(tk,code,cp):
+    try:
+        async with HTTPClient(impersonate=cp.imp) as ss:
+            r=await ss.get(f"{API}/invites/{code}?with_counts=true",headers=cp.hd(tk),timeout=TMO)
+            if r.status_code!=200:
+                print(f"  {RD}[ HPG TOOL ]{R} {G4}{tk[:12]}... invite {r.status_code}{R}"); return
+            r2=await ss.post(f"{API}/invites/{code}",headers=cp.hd(tk),timeout=TMO)
+            if r2.status_code in (200,204):
+                print(f"  {GR}[ HPG TOOL ]{R} {G4}{tk[:12]}... joined{R}")
+            elif r2.status_code==429:
+                print(f"  {YL}[ HPG TOOL ]{R} {G4}{tk[:12]}... rate limit{R}")
+            else:
+                print(f"  {RD}[ HPG TOOL ]{R} {G4}{tk[:12]}... {r2.status_code}{R}")
+    except Exception as e:
+        print(f"  {RD}[ HPG TOOL ]{R} {G4}{tk[:12]}... {e}{R}")
+
+async def do_join(tks,invite,cps):
+    code=invite.split("/")[-1] if "/" in invite else invite
+    await asyncio.gather(*[join_one(t,code,cps[t]) for t in tks])
+
+class Loader:
+    def __init__(s, fs, sep=None):
+        s.chunks = []
+        for fp in fs:
+            if not fp: continue
+            rp = resolve_file(fp) or fp
+            if not os.path.exists(rp):
+                print(f"  {RD}[ HPG TOOL ]{R} {G4}không thấy {rp}{R}"); continue
+            content = read_text_file(rp)
+            if not content.strip(): continue
+            
+            msgs = []
+            if sep:
+                sep_real = sep.replace("\\n", "\n")
+                msgs = content.split(sep_real)
+            else:
+                msgs = [content]
+                
+            for m in msgs:
+                if not m.strip(): continue
+                # Chia nhỏ m nếu > 1900 ký tự
+                while len(m) > 0:
+                    if len(m) <= 1900:
+                        s.chunks.append(m)
+                        break
+                    split_idx = m.rfind('\n', 0, 1900)
+                    if split_idx == -1:
+                        split_idx = 1900
+                    else:
+                        split_idx += 1
+                    s.chunks.append(m[:split_idx])
+                    m = m[split_idx:]
+                    
+            print(f"  {GR}[ HPG TOOL ]{R} {G4}nạp {len(s.chunks)} đoạn từ {os.path.basename(rp)}{R}")
+        s.idx = 0
+
+    def get(s):
+        if not s.chunks: return "x"
+        m = s.chunks[s.idx % len(s.chunks)]
+        s.idx += 1
+        return m
+
+class Spam:
+    def __init__(s,tk,ch,ld,dly,mul,fake,tag,tag_id):
+        s.tk=tk; s.ch=ch; s.ld=ld; s.dly=dly; s.mul=mul
+        s.fake=fake; s.tag=tag; s.tag_id=tag_id
+        s.run=True; s.cp=CP(); s.sent=0
+    async def cn(s,ss):
+        try:
+            r=await ss.get(f"{API}/channels/{s.ch}",headers=s.cp.hd(s.tk),timeout=5)
+            if r.status_code==200:
+                d=await r.json(); return d.get("name","?")
+        except: pass
+        return "?"
+    async def snd(s,ss):
+        if s.fake:
+            try: await ss.post(f"{API}/channels/{s.ch}/typing",headers=s.cp.hd(s.tk),timeout=5)
+            except: pass
+            await asyncio.sleep(random.uniform(0.4,1.2))
+        
+        m = s.ld.get()
+        if s.tag and s.tag_id: m=f"{m} <@{s.tag_id}>"
+        if len(m)>2000: m=m[:1990]+"..."
+        
+        nc=str((int(time.time()*1000)<<22)+random.randint(0,4194303))
+        pl=json.dumps({"content":m,"nonce":nc,"tts":False,"flags":0})
+        for _ in range(3):
+            try:
+                r=await ss.post(f"{API}/channels/{s.ch}/messages",data=pl,headers=s.cp.hd(s.tk),timeout=TMO)
+                if r.status_code==429:
+                    try:
+                        j=await r.json(); wt=float(j.get("retry_after",1.5))
+                    except: wt=1.5
+                    await asyncio.sleep(wt+random.uniform(0.1,0.5)); continue
+                if r.status_code in (401,403): return False
+                nm=await s.cn(ss)
+                if 200<=r.status_code<300:
+                    s.sent+=1
+                    print(f"  {GR}[ HPG TOOL ]{R} {G4}gửi → {W2}{nm}{R} {G6}(tổng {s.sent}){R}")
+                    return True
+                await asyncio.sleep(random.uniform(0.3,0.8))
+            except Exception:
+                await asyncio.sleep(0.5)
+        return False
+    async def run_w(s):
+        async with HTTPClient(impersonate=s.cp.imp) as ss:
+            while s.run:
+                try:
+                    for _ in range(s.mul):
+                        if not s.run: break
+                        await s.snd(ss)
+                        await asyncio.sleep(random.uniform(0.15,0.45))
+                    await asyncio.sleep(s.dly.get(s.tk,2)+random.uniform(0,0.5))
+                except Exception:
+                    await asyncio.sleep(1)
+
+async def a_room():
+    bn(quick=True)
+    print(f"  {W1}{B}TREO ROOM{R}\n")
+    tks=get_tokens()
+    if not tks: return
+    ch=ask(f"  {CY}[ HPG TOOL ]{R} {W2}id voice:{R} ")
+    mu=yn("tắt mic"); de=yn("tắt loa"); st=yn("fake share màn")
+    vld,_=await verify_all(tks)
+    if not vld: return
+    print(f"  {GR}[ HPG TOOL ]{R} {G4}bắt đầu {len(vld)} token{R}\n")
+    await asyncio.gather(*[VoiceHold(t,ch,mu,de,st).run() for t in vld])
+
+async def a_join():
+    bn(quick=True)
+    print(f"  {W1}{B}JOIN TOKEN{R}\n")
+    tks=get_tokens()
+    if not tks: return
+    invite=ask(f"  {CY}[ HPG TOOL ]{R} {W2}invite (link/code):{R} ")
+    vld,cps=await verify_all(tks)
+    if not vld: return
+    await do_join(vld,invite,cps)
+
+async def a_nhay():
+    bn(quick=True)
+    print(f"  {W1}{B}TREO NHÂY{R}  {G5}·{R} {G4}fake soạn: {fake_badge()}{R}\n")
+    tks=get_tokens()
+    if not tks: return
+    ch=ask(f"  {CY}[ HPG TOOL ]{R} {W2}id kênh:{R} ")
+    
+    sep = ask(f"  {CY}[ HPG TOOL ]{R} {W2}separator (vd: \\n, ===, Enter=gửi cả file):{R} ")
+    
+    print(f"  {G4}file tin nhắn cho từng token (Enter=bỏ qua → dùng chung){R}")
+    per={}
+    for i,t in enumerate(tks,1):
+        p=get_file(f"token [{i}/{len(tks)}] file",optional=True)
+        if p: per[t]=p
+    common=get_file("file chung",optional=True)
+    if not per and not common:
+        print(f"  {RD}[ HPG TOOL ]{R} {G4}không có file nào{R}"); return
+    tag=yn("tag người")
+    tag_id=""
+    if tag: tag_id=re.sub(r"\D","",ask(f"  {CY}[ HPG TOOL ]{R} {W2}id tag:{R} "))
+    dly=get_delay(tks)
+    try: mul=max(1,int(ask(f"  {CY}[ HPG TOOL ]{R} {W2}số tin/chu kỳ (Enter=1):{R} ") or "1"))
+    except: mul=1
+    fake = STATE["fake_soan"]
+    vld,cps=await verify_all(tks)
+    if not vld: return
+    tasks=[]
+    for t in vld:
+        fp=per.get(t) or common
+        ld=Loader([fp], sep=sep) if fp else Loader([])
+        sp=Spam(t,ch,ld,dly,mul,fake,tag,tag_id)
+        tasks.append(sp.run_w())
+    await asyncio.gather(*tasks)
+
+async def a_ngon():
+    bn(quick=True)
+    print(f"  {W1}{B}TREO NGÔN{R}  {G5}·{R} {G4}fake soạn: {fake_badge()}{R}\n")
+    tks=get_tokens()
+    if not tks: return
+    ch=ask(f"  {CY}[ HPG TOOL ]{R} {W2}id kênh:{R} ")
+    tag_id=""
+    if yn("tag người"):
+        tag_id=re.sub(r"\D","",ask(f"  {CY}[ HPG TOOL ]{R} {W2}id tag:{R} "))
+        
+    sep = ask(f"  {CY}[ HPG TOOL ]{R} {W2}separator (vd: \\n, ===, Enter=gửi cả file):{R} ")
+    
+    print(f"  {G4}file tin nhắn cho từng token (Enter=bỏ qua → dùng chung){R}")
+    per={}
+    for i,t in enumerate(tks,1):
+        p=get_file(f"token [{i}/{len(tks)}] file",optional=True)
+        if p: per[t]=p
+    common=get_file("file chung",optional=True)
+    if not per and not common:
+        print(f"  {RD}[ HPG TOOL ]{R} {G4}không có file nào{R}"); return
+        
+    dly=get_delay(tks)
+    try: mul=max(1,int(ask(f"  {CY}[ HPG TOOL ]{R} {W2}số tin/chu kỳ (Enter=1):{R} ") or "1"))
+    except: mul=1
+    fake = STATE["fake_soan"]
+    vld,cps=await verify_all(tks)
+    if not vld: return
+    tasks=[]
+    for t in vld:
+        fp=per.get(t) or common
+        ld=Loader([fp], sep=sep) if fp else Loader([])
+        sp=Spam(t,ch,ld,dly,mul,fake,(tag_id!=""),tag_id)
+        tasks.append(sp.run_w())
+    await asyncio.gather(*tasks)
+
+async def a_toggle_fake():
+    bn(quick=True)
+    print(f"  {W1}{B}FAKE SOẠN{R}\n")
+    print(f"  {G4}trạng thái hiện tại: {fake_badge()}{R}")
+    print(f"  {G4}fake soạn = bot gõ 'typing...' trước khi gửi, giống người thật{R}\n")
+    if yn("bật fake soạn"):
+        STATE["fake_soan"]=True
+        print(f"  {GR}[ HPG TOOL ]{R} {G4}đã BẬT fake soạn{R}")
+    else:
+        STATE["fake_soan"]=False
+        print(f"  {RD}[ HPG TOOL ]{R} {G4}đã TẮT fake soạn{R}")
+
+async def main():
+    if IS_TERMUX:
+        print(f"  {YL}[termux]{R} {G4}phát hiện Termux — dùng aiohttp fallback{R}")
+        print(f"  {G4}nếu thiếu thư viện: pkg install python rust clang libffi openssl{R}")
+        print()
+        await asyncio.sleep(0.8)
+    while True:
+        bn()
+        c=ask(f"  {CY}[ HPG TOOL ]{R} {W2}chọn:{R} ")
+        try:
+            if c=="1": await a_room()
+            elif c=="2": await a_join()
+            elif c=="3": await a_nhay()
+            elif c=="4": await a_ngon()
+            elif c=="5": await a_toggle_fake()
+            elif c=="0":
+                print(f"\n  {G4}bye{R}")
+                break
+            else:
+                print(f"  {RD}[ HPG TOOL ]{R} {G4}invalid{R}")
+        except KeyboardInterrupt:
+            print(f"\n  {G5}dừng{R}")
+        except Exception as e:
+            print(f"  {RD}[ HPG TOOL ]{R} {G4}{e}{R}")
+        input(f"\n  {G6}Enter về menu{R}")
+
+if __name__=="__main__":
+    try: asyncio.run(main())
+    except KeyboardInterrupt: pass
