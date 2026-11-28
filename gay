@@ -1,0 +1,203 @@
+import asyncio, aiohttp, websockets, json, gc, os, sys, time
+from datetime import datetime
+
+R="\033[0m"
+B="\033[1m"
+rd="\033[38;5;196m"
+rdk="\033[38;5;88m"
+rdp="\033[38;5;52m"
+bk="\033[38;5;236m"
+gy="\033[38;5;240m"
+wh="\033[38;5;252m"
+yl="\033[38;5;226m"
+gr="\033[38;5;46m"
+
+G=[196,160,124,88,52,236]
+P=[' ','▏','▎','▍','▌','▋','▊','▉','█']
+
+def gt(t,s=0):
+    o=""
+    for i,c in enumerate(t):
+        o+=f"\033[38;5;{G[(s+i)%len(G)]}m{c}"
+    return o+R
+
+def gl(w,c="─"):
+    o=""
+    for i in range(w):
+        o+=f"\033[38;5;{G[int(i/max(1,w-1)*(len(G)-1))]}m{c}"
+    return o+R
+
+def cl():
+    os.system('cls' if os.name=='nt' else 'clear')
+
+def tn():
+    return datetime.now().strftime("%H:%M:%S")
+
+def bn():
+    cl()
+    art=[
+        r"██╗  ██╗ ██████╗  █████╗ ██╗ █████╗ ███╗   ██╗",
+        r"██║  ██║██╔═══██╗██╔══██╗██║██╔══██╗████╗  ██║",
+        r"███████║██║   ██║███████║██║███████║██╔██╗ ██║",
+        r"██╔══██║██║   ██║██╔══██║██║██╔══██║██║╚██╗██║",
+        r"██║  ██║╚██████╔╝██║  ██║██║██║  ██║██║ ╚████║",
+        r"╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝",
+    ]
+    print()
+    for i,l in enumerate(art):
+        print(f"  \033[38;5;{G[i%len(G)]}m{l}{R}")
+    print(f"  {gl(56)}")
+    print(f"  {rdp}╭{gl(54)}{R}")
+    print(f"  {rdp}│{R}  {rd}{B}gg/anhembattu {R}{gy}|{R}{bk}{rd} v1{R}")
+    print(f"  {rdp}│{R}  {rd}{B}[1]:{R}{gy}info{R}")
+    print(f"  {rdp}╰{gl(54)}{R}")
+    print(f"  {gl(56)}\n")
+
+async def tu_don_rac():
+    while True:
+        await asyncio.sleep(60)
+        gc.collect()
+
+class DC:
+    def __init__(s,tk,ch,mu,de,st):
+        s.tk=tk.strip()
+        s.ch=str(ch).strip()
+        s.mu=mu
+        s.de=de
+        s.st=st
+        s.gid=None
+
+    async def id_guild(s):
+        url=f"https://discord.com/api/v10/channels/{s.ch}"
+        async with aiohttp.ClientSession() as ses:
+            async with ses.get(url,headers={"Authorization":s.tk}) as resp:
+                if resp.status==200:
+                    d=await resp.json()
+                    s.gid=d.get("guild_id")
+                    return True
+                return False
+
+    async def run(s):
+        if not await s.id_guild():
+            print(f"  {rd}[✕]{R} {gy}Token{R} {wh}{s.tk[:10]}...{R} {gy}không lấy được Guild ID (có thể die).{R}")
+            return
+
+        gw="wss://gateway.discord.gg/?v=10&encoding=json"
+        
+        while True:
+            hb=None
+            try:
+                async with websockets.connect(gw,origin="https://discord.com") as ws:
+                    hel=json.loads(await ws.recv())
+                    hbi=hel['d']['heartbeat_interval']/1000
+
+                    async def hb_loop():
+                        try:
+                            while True:
+                                await asyncio.sleep(hbi)
+                                await ws.send(json.dumps({"op":1,"d":None}))
+                        except asyncio.CancelledError:
+                            pass
+                        except Exception:
+                            pass
+
+                    hb=asyncio.create_task(hb_loop())
+
+                    await ws.send(json.dumps({
+                        "op":2,
+                        "d":{
+                            "token":s.tk,
+                            "properties":{"os":"Windows","browser":"Chrome","device":""},
+                            "presence":{"status":"online","afk":False}
+                        }
+                    }))
+
+                    await ws.send(json.dumps({
+                        "op":4,
+                        "d":{
+                            "guild_id":s.gid,
+                            "channel_id":s.ch,
+                            "self_mute":s.mu,
+                            "self_deaf":s.de,
+                            "self_video":s.st,
+                            "self_stream":s.st
+                        }
+                    }))
+
+                    print(f"  {gr}[✓]{R} {gy}TOKEN{R} {wh}{s.tk[:15]}...{R} {gy}đang treo room{R}")
+
+                    while True:
+                        msg=await ws.recv()
+                        d=json.loads(msg)
+                        op=d.get("op")
+                        if op==7 or op==9:
+                            print(f"  {yl}[!]{R} {gy}Discord yêu cầu token{R} {wh}{s.tk[:10]}...{R} {gy}kết nối lại.{R}")
+                            break
+
+            except websockets.exceptions.ConnectionClosed:
+                pass
+            except Exception as e:
+                pass
+            finally:
+                if hb and not hb.done():
+                    hb.cancel()
+            await asyncio.sleep(15)
+
+async def start():
+    while True:
+        bn()
+
+        ft = input(f"  {rd}▸{R} {wh}File token:{R} ").strip()
+
+        if ft == "1":
+            cl()
+            print(f"""
+  {rdp}╭{gl(60)}{R}
+  {rdp}│{R}  {rd}{B}THÔNG TIN DỊCH VỤ{R}
+  {rdp}├{gl(60)}{R}
+  {rdp}│{R}  {gy}By        :{R} {wh}Lê Hoài Ân{R}
+  {rdp}│{R}  {gy}Discord   :{R} {wh}wrzyx{R}
+  {rdp}│{R}  {gy}Zalo      :{R} {wh}0939.097.175
+  {rdp}│{R}  {gy}Phiên bản :{R} {wh}v1.0{R}
+  {rdp}├{gl(60)}{R}
+  {rdp}│{R}  {rd}{B}Dịch vụ:{R}
+  {rdp}│{R}  {wh}- Token new: 300₫/1{R}
+  {rdp}│{R}  {wh}- Token Ngâm 3 th: 2k/1{R}
+  {rdp}│{R}  {wh}- Treo Trụ/Nhây cân token new: 20k{R}
+  {rdp}│{R}  {wh}- Raid nhiều cn: 15k{R}
+  {rdp}│{R}  {wh}- Liên hệ để biết rõ hơn{R}
+  {rdp}╰{gl(60)}{R}
+            """)
+            input(f"  {rd}▸{R} {wh}Enter - Quay lại{R}")
+            continue
+
+        break
+
+    ch=input(f"  {rd}▸{R} {wh}Id voice:{R} ").strip()
+
+    mu=input(f"  {rd}▸{R} {wh}Tắt mic (i/n):{R} ").strip().lower() == 'i'
+    de=input(f"  {rd}▸{R} {wh}Tắt loa (i/n):{R} ").strip().lower() == 'i'
+    st=input(f"  {rd}▸{R} {wh}Fake share màn (i/n):{R} ").strip().lower() == 'i'
+
+    if not os.path.exists(ft):
+        print(f"  {rdp}[!] Không tìm thấy file{R}")
+        return
+
+    with open(ft,"r") as f:
+        tks=[l.strip() for l in f if l.strip()]
+
+    asyncio.create_task(tu_don_rac())
+
+    ts=[]
+    for tk in tks:
+        c=DC(tk,ch,mu,de,st)
+        ts.append(c.run())
+        await asyncio.sleep(0.5)
+
+    await asyncio.gather(*ts)
+
+if __name__=="__main__":
+    try:
+        asyncio.run(start())
+    except KeyboardInterrupt:
+        print(f"\n  {bk}Đã dừng treo{R}")
