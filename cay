@@ -1,0 +1,809 @@
+import sys
+sys.dont_write_bytecode = True
+import os
+import time
+import json
+import random
+import asyncio
+import threading
+import csv
+from datetime import datetime
+from urllib.parse import quote
+from colorama import init
+from rich.console import Console
+from rich.prompt import Prompt, IntPrompt
+
+os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
+init(autoreset=True)
+console = Console()
+
+try:
+    import aiohttp
+except ImportError:
+    aiohttp = None
+try:
+    import websockets
+    from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
+except ImportError:
+    websockets = None
+    class ConnectionClosedError(Exception): pass
+    class ConnectionClosedOK(Exception): pass
+
+api = "https://discord.com/api/v10"
+op_hb = 1
+op_id = 2
+op_hello = 10
+op_rc = 7
+op_inv = 9
+intents = 1 << 7
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LOG_FILE = os.path.join(BASE_DIR, "nuoi_log.csv")
+
+USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36 Edg/123.0.0.0",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+]
+
+rb = [
+    "\033[38;5;248m", "\033[38;5;250m", "\033[38;5;252m",
+    "\033[38;5;254m", "\033[38;5;255m", "\033[38;5;253m",
+    "\033[38;5;251m", "\033[38;5;249m", "\033[38;5;247m",
+]
+r = "\033[0m"
+b = "\033[1m"
+gg = [
+    "\033[38;5;22m", "\033[38;5;28m", "\033[38;5;34m",
+    "\033[38;5;40m", "\033[38;5;46m", "\033[38;5;82m",
+    "\033[38;5;118m", "\033[38;5;154m", "\033[38;5;190m",
+    "\033[38;5;154m", "\033[38;5;118m", "\033[38;5;82m",
+    "\033[38;5;46m", "\033[38;5;40m", "\033[38;5;34m",
+]
+red = "\033[38;5;196m"
+
+art = r"""
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡠⢔⣦⣶⣿⣿⣿⣿⡷⠖⠒⠀⠀⠀⠀⠀⠀⠀⠀⣀⠀⠉⠁⠂⠀⠀⢀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⣰⠶⣦⡤⣄⠀⠀⠀⠀⠀⠀⣠⠖⢩⣶⣿⣿⣿⣿⣿⠟⢉⣠⠔⠊⠁⠀⠀⠀⣀⣄⠀⠀⠉⠑⢦⣠⣤⣤⡀⠀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣌⡧⡾⠀⠀⠀⠀⡠⠊⢁⣴⣿⣿⣿⣿⣿⢟⣠⡾⠟⠁⠀⣀⣤⣶⠞⣫⠟⠁⠀⢀⠄⠀⢀⠙⢿⣿⣿⣷⣄
+                                  ⠀⠀⠀⠀⢠⠀⠀⠀⠀⠀⠉⠉⠁⠀⠀⣠⣾⣶⣶⣿⣿⣿⣿⣿⣿⣷⡿⠋⣀⣤⣶⣿⣿⣋⣴⡞⠁⠀⠀⣠⠊⠀⠀⢸⡄⢨⣿⣿⣿⣿
+                                  ⠀⠀⠀⠀⠀⢃⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⣿⠿⠿⢻⣿⣿⣿⣿⣿⣿⠿⠛⢉⣴⣿⢿⣿⠏⠀⠀⠀⡴⠃⣰⢀⠀⢸⣿⣤⣏⢻⣿⣿
+                                  ⠀⠀⠀⠀⠀⠘⡆⠀⠀⠀⠀⠀⢀⣾⡿⣿⡿⠁⠀⢀⣾⣿⣿⣿⡿⠋⠁⠀⠀⣠⣿⠟⢡⣿⡟⠀⢀⣤⣾⠁⣼⣿⢸⡇⢸⣿⣿⣿⡈⣿⣿
+                                  ⠀⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢀⣾⠋⣼⣿⠁⢀⠀⣼⣿⣿⠟⠁⠀⠀⠀⣰⡿⠋⢠⣿⡿⠁⢠⣾⣿⡏⢀⣿⣿⣾⣿⢸⣿⣿⣿⡇⢹⣿
+                                  ⠀⠀⠀⢰⡶⣤⣤⣄⠀⠀⠀⡼⠁⣼⣿⣿⣾⣿⣰⣿⠟⠁⠀⠀⠀⠀⢠⡿⠁⠀⣾⣿⠃⢠⣿⢿⡿⠁⠸⢿⣿⣿⣿⣿⣿⣿⣿⣿⠸⣿
+                                  ⠀⠀⠀⠘⣧⣈⣷⡟⠀⠀⣰⠁⡼⢻⣿⣿⣿⣿⡿⠋⠀⠀⠂⠒⠒⠒⣾⠋⠀⢠⣿⡏⢠⣿⢃⡿⠁⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⠀⣿
+                                  ⠀⠀⠀⠀⠈⠉⠁⠀⠀⢠⠇⣰⠁⠸⣹⣿⣿⠟⠀⠀⠀⠀⠀⠀⠀⠐⡇⠀⠀⢸⣿⢃⣿⠋⣿⡀⠀⠀⠀⠈⣿⣿⣿⣿⣿⣿⣿⣿⠀⡇
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⣰⠃⡀⢀⣿⣿⡏⢘⣶⣶⣶⣷⣒⣄⠀⠀⠀⠀⠀⠸⣿⣾⠃⠰⠁⠙⢦⡀⠀⠀⢹⣿⣿⣿⣿⣿⣿⣿⢠⡇
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⡔⢁⠞⢁⣾⣿⣿⣷⠟⠁⣠⣾⣿⣿⣧⠀⠀⠀⠀⠀⠀⣿⡏⠀⠀⠀⠀⠀⠙⢦⡀⠀⢿⣿⣿⣿⣿⣿⣿⣸⠃
+                                  ⠀⠀⠀⠀⠀⠀⠀⣠⣾⡖⠁⣠⣾⣿⣿⣿⡏⠀⢰⠿⢿⣿⣯⣼⠁⠀⠀⠀⠀⠀⠹⠀⠀⠀⠀⠀⠀⠀⠀⠈⠢⢬⣿⣿⡘⣿⣿⣏⣿⠀
+                                  ⠀⠀⠀⠀⠀⣠⣾⢟⠋⣠⣾⣿⡿⠋⢿⣿⠀⠀⢼⠀⠀⢀⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣙⣷⣴⣆⡀⠀⠀⠈⢿⣧⠸⣿⣿⣿⣿
+                                  ⠀⠀⢀⡤⠞⢋⣴⣯⣾⡿⠟⠋⠀⠀⢸⣿⡆⠀⠸⡀⠉⢉⡼⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⣿⣿⣿⣿⣿⣶⣆⠀⠈⢿⣧⠹⣿⣿⣿
+                                  ⠀⠀⠀⣸⣶⣿⣿⠟⠋⠀⠀⠀⠀⣴⡎⠈⠻⡀⠈⠛⠋⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⠿⠛⠛⠻⣿⣬⡏⠻⣷⡀⠈⢻⣿⣿⣿⣿
+                                  ⢂⣠⣴⣿⡿⢋⣼⣿⣿⣿⣿⣿⠋⢹⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠺⡄⠀⠀⢀⡾⣿⠁⠀⢹⡇⠀⢠⣿⣿⣿⣿
+                                  ⣿⣿⣽⣯⣴⣿⣿⠿⡿⠟⠛⢻⡤⠚⠢⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⡇⠈⠉⢉⡴⠃⠀⠀⢸⠇⢠⣿⣿⣿⣿⣿
+                                  ⣿⡇⣿⠿⣯⡀⠀⠀⠈⣦⡴⠋⠀⠀⢀⠨⠓⠤⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⠷⠒⠋⠀⠀⠀⠀⠃⣴⣿⠿⣡⣿⠏⠀
+                                  ⠁⠀⠃⠀⠈⠳⣤⠴⡻⠋⠀⢀⡠⠊⠁⠀⠀⢀⡽⢄⠀⠘⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣾⣿⠏⣺⠟⠁⠀⠀
+                                  ⠀⠀⠀⠀⠀⡰⠋⢰⠁⠀⠀⠀⠀⠀⣀⠤⠊⠁⠀⠀⢱⡀⠘⢆⡀⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠠⠖⠛⠛⢉⣤⠞⠁⠀⠀⠀⠀
+                                  ⠀⠀⠀⠀⡜⠁⠀⠈⢢⡀⠀⠀⠀⠀⠁⠀⠀⠀⣀⠔⠋⢱⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⡞⠉⠀⠀⠀⣀⠀⠀⠈
+                                  ⠀⠀⠀⡜⠀⠀⠀⠀⢰⠑⢄⠀⠀⠀⠀⠀⠀⠊⠀⢀⣀⢀⠇⠀⡠⠒⠒⢶⠈⠉⠑⡖⠈⠓⢢⠤⢄⣀⣴⣾⣏⠉⠛⠋⠉⠉⠀⠀⠀⢠
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⢸⠀⠀⠑⣄⡀⠀⠀⠀⠀⠀⠀⣹⡿⢤⣼⠃⠀⠀⢸⠀⠀⠀⡇⠀⠀⢸⠀⠀⠈⣿⣿⣿⣦⣀⣀⣀⣀⣀⣶⢶⣿
+                                  ⠀⠀⠀⠀⠀⣠⠔⠒⢻⠀⠀⠀⠃⠉⠒⠤⣀⡀⠤⠚⠁⣇⡰⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠌⠀⠀⣰⠟⠋⠁⠀⠀⠀⠀⠈⠉⠛⠦⡻
+                                  ⠀⠀⠀⠀⠀⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⡏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠑⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⠃⠹⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠚⠀⠀⠈⠓⠤⣀⡀⠀⠀⠀⠀⠀⠀⢀⣠⠔⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⠈⠉⠉⠉⠉⠉⡁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+"""
+
+def rbow(t):
+    o = ""
+    for i, c in enumerate(t):
+        o += rb[i % len(rb)] + c
+    return o + r
+
+def ggrad(t):
+    o = ""
+    for i, c in enumerate(t):
+        o += gg[i % len(gg)] + c
+    return o + r
+
+def bn():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    for ln in art.splitlines():
+        if ln.strip():
+            print(rbow(ln))
+    print()
+    print(rbow("  ╔══════════════════════════════════════════════╗"))
+    print(rbow("  ║Nuôi Token Multi-Account                      ║"))
+    print(rbow("  ║By: Le Hoai An & Haphong                      ║"))
+    print(rbow("  ╚══════════════════════════════════════════════╝"))
+    print()
+
+danh_sach_token = {}
+khoa_danh_sach = threading.Lock()
+khoa_in = threading.Lock()
+khoa_queue = threading.Lock()
+khoa_ket_qua = threading.Lock()
+dang_nhap = threading.Event()
+hang_doi_log = []
+max_queue = 200
+
+def in_an_toan(text, color_fn=None):
+    if dang_nhap.is_set():
+        with khoa_queue:
+            if len(hang_doi_log) >= max_queue:
+                hang_doi_log.pop(0)
+            hang_doi_log.append((text, color_fn))
+        return
+    with khoa_in:
+        if color_fn:
+            print("\r" + color_fn(text) + " " * 20)
+        else:
+            print("\r" + text + " " * 20)
+
+def xa_hang_doi():
+    with khoa_in:
+        with khoa_queue:
+            pending = hang_doi_log[:]
+            hang_doi_log.clear()
+        for t, cf in pending:
+            if cf:
+                print("\r" + cf(t) + " " * 20)
+            else:
+                print("\r" + t + " " * 20)
+
+def nhap_an_toan(prompt):
+    xa_hang_doi()
+    dang_nhap.set()
+    try:
+        return input(rbow(prompt)).strip()
+    finally:
+        dang_nhap.clear()
+
+def in_song(tk, uname):
+    token_short = tk[:12] + "..." if len(tk) > 12 else tk
+    in_an_toan(f"  SỐNG|[{token_short}]::[{uname}]", ggrad)
+
+def in_chet(tk):
+    token_short = tk[:12] + "..." if len(tk) > 12 else tk
+    in_an_toan(f"  CHẾT|[{token_short}]", lambda t: red + t + r)
+
+def linf(msg):
+    t = datetime.now().strftime("%H:%M:%S")
+    in_an_toan(f"  [i] [{t}] {msg}", rbow)
+
+log_lock = threading.Lock()
+def log_action(token_masked, action, detail, status):
+    with log_lock:
+        new_file = not os.path.exists(LOG_FILE)
+        with open(LOG_FILE, "a", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            if new_file:
+                w.writerow(["time", "token", "action", "detail", "status"])
+            w.writerow([datetime.now().isoformat(timespec="seconds"),
+                        token_masked, action, detail, status])
+
+def headers(token: str) -> dict:
+    return {
+        "Authorization": token,
+        "Content-Type": "application/json",
+        "User-Agent": random.choice(USER_AGENTS),
+        "Accept": "*/*",
+        "Accept-Language": "en-US,en;q=0.9,vi;q=0.8",
+        "Origin": "https://discord.com",
+        "Referer": "https://discord.com/channels/@me",
+    }
+
+async def api_get(session, token, path):
+    try:
+        async with session.get(f"{api}{path}", headers=headers(token)) as res:
+            if res.status == 429:
+                data = await res.json()
+                await asyncio.sleep(float(data.get("retry_after", 3)) + random.uniform(0.3, 1.0))
+                return None
+            if res.status != 200:
+                return None
+            return await res.json()
+    except aiohttp.ClientError:
+        return None
+
+async def api_post(session, token, path, payload):
+    try:
+        async with session.post(f"{api}{path}", json=payload, headers=headers(token)) as res:
+            if res.status == 429:
+                data = await res.json()
+                await asyncio.sleep(float(data.get("retry_after", 3)) + random.uniform(0.3, 1.0))
+                return False
+            if res.status in (200, 201, 204):
+                return True
+            return False
+    except aiohttp.ClientError:
+        return False
+
+async def get_me(session, token):
+    return await api_get(session, token, "/users/@me")
+
+async def get_guilds(session, token):
+    data = await api_get(session, token, "/users/@me/guilds")
+    return data or []
+
+async def get_channels(session, token, guild_id):
+    data = await api_get(session, token, f"/guilds/{guild_id}/channels")
+    return data or []
+
+async def get_messages(session, token, channel_id, limit=10):
+    data = await api_get(session, token, f"/channels/{channel_id}/messages?limit={limit}")
+    return data or []
+
+def dinh_dang_thoi_gian(seconds):
+    days = int(seconds // 86400)
+    hours = int((seconds % 86400) // 3600)
+    minutes = int((seconds % 3600) // 60)
+    secs = int(seconds % 60)
+    parts = []
+    if days > 0: parts.append(f"{days} ngày")
+    if hours > 0: parts.append(f"{hours} giờ")
+    if minutes > 0: parts.append(f"{minutes} phút")
+    parts.append(f"{secs} giây")
+    return " ".join(parts)
+
+def gprop():
+    ua = random.choice(USER_AGENTS)
+    return {
+        "$os": "Windows", "$browser": "Chrome", "$device": "",
+        "$system_locale": "vi-VN", "$browser_user_agent": ua,
+        "$browser_version": "124.0.0.0", "$os_version": "11",
+    }
+
+class TokenFarmer:
+    def __init__(self, tk, act, note, hours, actions, ket_qua=None):
+        self.tk = tk
+        self.act = act
+        self.note = note
+        self.hours = hours
+        self.actions = actions
+        self.ket_qua = ket_qua if ket_qua is not None else {}
+        
+        self.run = True
+        self.sid = None
+        self.rurl = None
+        self.seq = None
+        self.hbi = 0
+        self.ws = None
+        self.ht = None
+        self.dem_task = None
+        self.wd_task = None
+        self.action_task = None
+        
+        self.ok = False
+        self.uid = None
+        self.uname = None
+        self.start_time = time.time()
+        self.end_time = self.start_time + hours * 3600
+        self.last_hb_ack = time.time()
+        self.reconnect_count = 0
+        self.da_in_song = False
+        
+        self.session = None
+        self.guilds = []
+        
+        self.state = {"reads": 0, "reacts": 0, "typings": 0, "status": "Init", "msg": "Khởi tạo..."}
+
+    async def set_cs(self):
+        if not self.note:
+            return
+        hd = {
+            "Authorization": self.tk,
+            "Content-Type": "application/json",
+            "User-Agent": random.choice(USER_AGENTS)
+        }
+        pl = {"custom_status": {"text": self.note}}
+        async with aiohttp.ClientSession() as se:
+            try:
+                async with se.patch(f"{api}/users/@me/settings", headers=hd, json=pl) as rs:
+                    pass
+            except Exception:
+                pass
+
+    async def con(self):
+        hd = {"Authorization": self.tk}
+        async with aiohttp.ClientSession() as se:
+            async with se.get(f"{api}/gateway", headers=hd) as rs:
+                rs.raise_for_status()
+                dt = await rs.json()
+                self.rurl = f"{dt['url']}?v=10&encoding=json"
+        self.ws = await websockets.connect(
+            self.rurl, ping_interval=None, ping_timeout=None,
+            compression=None, max_size=None, close_timeout=5,
+        )
+        await self.ident()
+
+    async def ident(self):
+        pl = {
+            "op": op_id,
+            "d": {
+                "token": self.tk,
+                "intents": intents,
+                "properties": gprop(),
+                "presence": {
+                    "activities": [{"name": self.act, "type": 0}] if self.act else [],
+                    "status": "online", "since": 0, "afk": False,
+                },
+            },
+        }
+        await self.ws.send(json.dumps(pl))
+
+    async def hb(self):
+        while self.run:
+            try:
+                await asyncio.sleep(self.hbi)
+            except asyncio.CancelledError:
+                break
+            if not self.run: break
+            try:
+                await self.ws.send(json.dumps({"op": op_hb, "d": self.seq}))
+                self.last_hb_ack = time.time()
+            except Exception:
+                break
+
+    async def watchdog(self):
+        while self.run:
+            try:
+                await asyncio.sleep(15)
+            except asyncio.CancelledError:
+                break
+            if not self.run: break
+            if time.time() - self.last_hb_ack > 90:
+                try:
+                    if self.ws: await self.ws.close()
+                except Exception:
+                    pass
+                return
+
+    async def hdl(self, msg):
+        op = msg.get("op")
+        t = msg.get("t")
+        d = msg.get("d")
+        sq = msg.get("s")
+        if sq is not None:
+            self.seq = sq
+        if op == op_hello:
+            self.hbi = d["heartbeat_interval"] / 1000
+            if self.ht: self.ht.cancel()
+            self.ht = asyncio.create_task(self.hb())
+        elif op == op_hb or op == 11:
+            self.last_hb_ack = time.time()
+        elif op == 0 and t == "READY":
+            self.sid = d["session_id"]
+            self.uid = d["user"]["id"]
+            self.uname = d["user"].get("username", "?")
+            self.reconnect_count = 0
+            with khoa_danh_sach:
+                key = self.uid or self.tk[:20]
+                danh_sach_token[key] = {
+                    "bot": self, "token": self.tk,
+                    "start": self.start_time, "alive": True,
+                }
+            await self.set_cs()
+            if not self.da_in_song:
+                in_song(self.tk, self.uname)
+                self.da_in_song = True
+            self.ok = True
+            self.state["status"] = "Live"
+            with khoa_ket_qua:
+                self.ket_qua[self.tk] = "song"
+                
+            if self.dem_task is None or self.dem_task.done():
+                self.dem_task = asyncio.create_task(self.dem_thoi_gian())
+            
+            if self.session is None or self.session.closed:
+                connector = aiohttp.TCPConnector(limit=5, ttl_dns_cache=300)
+                self.session = aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=30))
+                self.guilds = await get_guilds(self.session, self.tk)
+            
+            if self.action_task is None or self.action_task.done():
+                self.action_task = asyncio.create_task(self.action_loop())
+                
+        elif op == op_inv:
+            await asyncio.sleep(3)
+            self.sid = None
+            self.seq = None
+            await self.ident()
+        elif op == op_rc:
+            raise ConnectionClosedError("reconnect requested")
+
+    async def dem_thoi_gian(self):
+        while self.run:
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                break
+            if not self.run: break
+            if dang_nhap.is_set():
+                continue
+            elapsed = time.time() - self.start_time
+            chuoi = dinh_dang_thoi_gian(elapsed)
+            t = datetime.now().strftime("%H:%M:%S")
+            with khoa_in:
+                # Dòng in đè lên console, không ảnh hưởng menu
+                pass
+
+    async def action_loop(self):
+        interval = 3600 / max(self.actions, 1)
+        
+        while self.run and time.time() < self.end_time:
+            if not self.guilds:
+                self.state["msg"] = "Không có server"
+                await asyncio.sleep(10)
+                continue
+
+            roll = random.random()
+            if roll < 0.45:
+                await self.action_read()
+            elif roll < 0.70:
+                await self.action_react()
+            elif roll < 0.90:
+                await self.action_typing()
+            else:
+                self.state["msg"] = "Nghỉ ngơi..."
+                await asyncio.sleep(5)
+
+            wait = interval * random.uniform(0.6, 1.6)
+            for _ in range(int(wait)):
+                if not self.run: break
+                await asyncio.sleep(1)
+
+        if time.time() >= self.end_time:
+            self.state["msg"] = "Đã hết giờ nuôi"
+            self.run = False
+
+    async def action_read(self):
+        guild = random.choice(self.guilds)
+        channels = await get_channels(self.session, self.tk, guild["id"])
+        text_ch = [c for c in channels if c.get("type") == 0]
+        if not text_ch:
+            return
+        ch = random.choice(text_ch)
+        msgs = await get_messages(self.session, self.tk, ch["id"], limit=random.randint(5, 20))
+        
+        self.state["reads"] += 1
+        self.state["msg"] = f"Read #{ch.get('name')}"
+        log_action(self.tk[:6] + "***", "read", f"{guild['name']}/{ch.get('name')}", f"ok:{len(msgs)}")
+        await asyncio.sleep(random.uniform(8, 25))
+
+    async def action_react(self):
+        guild = random.choice(self.guilds)
+        channels = await get_channels(self.session, self.tk, guild["id"])
+        text_ch = [c for c in channels if c.get("type") == 0]
+        if not text_ch:
+            return
+        ch = random.choice(text_ch)
+        msgs = await get_messages(self.session, self.tk, ch["id"], limit=10)
+        if not msgs:
+            return
+        msg = random.choice(msgs)
+        emojis = ["👍", "🔥", "😄", "❤️", "🎉", "😂", "💯", "✅"]
+        emoji = random.choice(emojis)
+        ok = await api_post(self.session, self.tk,
+                            f"/channels/{ch['id']}/messages/{msg['id']}/reactions/{quote(emoji)}/@me", {})
+        if ok:
+            self.state["reacts"] += 1
+            self.state["msg"] = f"React {emoji} #{ch.get('name')}"
+            log_action(self.tk[:6] + "***", "react", f"#{ch.get('name')}:{emoji}", "ok")
+        await asyncio.sleep(random.uniform(5, 15))
+
+    async def action_typing(self):
+        guild = random.choice(self.guilds)
+        channels = await get_channels(self.session, self.tk, guild["id"])
+        text_ch = [c for c in channels if c.get("type") == 0]
+        if not text_ch:
+            return
+        ch = random.choice(text_ch)
+        ok = await api_post(self.session, self.tk, f"/channels/{ch['id']}/typing", {})
+        if ok:
+            self.state["typings"] += 1
+            self.state["msg"] = f"Typing #{ch.get('name')}"
+            log_action(self.tk[:6] + "***", "typing", f"#{ch.get('name')}", "ok")
+        await asyncio.sleep(random.uniform(3, 8))
+
+    async def go(self):
+        backoff = 5
+        try:
+            while self.run:
+                try:
+                    await self.con()
+                    backoff = 5
+                    self.wd_task = asyncio.create_task(self.watchdog())
+                    while self.run:
+                        try:
+                            m = await asyncio.wait_for(self.ws.recv(), timeout=2.0)
+                        except asyncio.TimeoutError:
+                            continue
+                        await self.hdl(json.loads(m))
+                except asyncio.CancelledError:
+                    raise
+                except (ConnectionClosedError, ConnectionClosedOK):
+                    self.reconnect_count += 1
+                    try:
+                        if self.ws: await self.ws.close()
+                    except Exception: pass
+                    self.ws = None
+                    await asyncio.sleep(backoff)
+                    backoff = min(backoff * 2, 60)
+                    continue
+                except Exception:
+                    try:
+                        if self.ws: await self.ws.close()
+                    except Exception: pass
+                    self.ws = None
+                    await asyncio.sleep(backoff)
+                    backoff = min(backoff * 2, 60)
+                    continue
+        finally:
+            with khoa_danh_sach:
+                for k, v in danh_sach_token.items():
+                    if v["bot"] is self:
+                        v["alive"] = False
+                        break
+            for attr in ('ht', 'dem_task', 'wd_task', 'action_task'):
+                task = getattr(self, attr, None)
+                if task and not task.done():
+                    task.cancel()
+                    try:
+                        await task
+                    except (asyncio.CancelledError, Exception):
+                        pass
+            if self.session:
+                try: await self.session.close()
+                except: pass
+            if self.ws:
+                try: await self.ws.close()
+                except: pass
+
+async def ctk(tk):
+    hd = {"Authorization": tk}
+    async with aiohttp.ClientSession() as se:
+        try:
+            async with se.get(f"{api}/users/@me", headers=hd) as rs:
+                return rs.status == 200
+        except Exception:
+            return False
+
+def rbot(tk, act, note, hours, actions, ket_qua):
+    lp = asyncio.new_event_loop()
+    asyncio.set_event_loop(lp)
+    try:
+        if not lp.run_until_complete(ctk(tk)):
+            in_chet(tk)
+            with khoa_ket_qua:
+                ket_qua[tk] = "chet"
+            return
+        bot = TokenFarmer(tk, act, note, hours, actions, ket_qua)
+        lp.run_until_complete(bot.go())
+        if not bot.ok:
+            with khoa_ket_qua:
+                ket_qua[tk] = "chet"
+    except KeyboardInterrupt:
+        pass
+    except Exception:
+        in_chet(tk)
+        with khoa_ket_qua:
+            ket_qua[tk] = "chet"
+    finally:
+        try:
+            pending = [t for t in asyncio.all_tasks(lp) if not t.done()]
+            for t in pending:
+                t.cancel()
+            if pending:
+                lp.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+        except Exception:
+            pass
+        try:
+            if not lp.is_closed():
+                lp.close()
+        except Exception:
+            pass
+
+def _cho_token_dung(timeout=5.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with khoa_danh_sach:
+            alive = sum(1 for i in danh_sach_token.values() if i["alive"])
+        if alive == 0:
+            return
+        time.sleep(0.2)
+
+def xem_thoi_gian():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print()
+    print(rbow("  ╔══════════════════════════════════════════════════════════════════════╗"))
+    print(rbow("  ║               DANH SÁCH TOKEN ĐANG NUÔI & TRẠNG THÁI                 ║"))
+    print(rbow("  ╚══════════════════════════════════════════════════════════════════════╝"))
+    print()
+    with khoa_danh_sach:
+        ds = list(danh_sach_token.items())
+    
+    if not ds:
+        print(rbow("  [!] Chưa có token nào online hoặc đang chờ kết nối."))
+        print()
+        input(rbow("  [Enter=Quay lại]"))
+        return
+        
+    print(f"  {b}{'TOKEN':<14} {'USERNAME':<16} {'TIME':<12} {'READ':<6} {'REACT':<6} {'TYPE':<6} {'HÀNH ĐỘNG'}{r}")
+    print(rbow("  ──────────────────────────────────────────────────────────────────────"))
+    
+    for key, info in ds:
+        elapsed = time.time() - info["start"]
+        chuoi = dinh_dang_thoi_gian(elapsed)
+        token_short = info["token"][:12] + "..." if len(info["token"]) > 12 else info["token"]
+        bot = info["bot"]
+        uname = bot.uname or "?"
+        st = bot.state
+        
+        if info["alive"]:
+            print(f"  {ggrad(f'{token_short:<14}')} {ggrad(f'{uname:<16}')} {ggrad(f'{chuoi:<12}')} "
+                  f"{ggrad(f'{st['reads']:<6}')} {ggrad(f'{st['reacts']:<6}')} {ggrad(f'{st['typings']:<6}')} "
+                  f"{rbow(st['msg'])}")
+        else:
+            print(red + f"  {token_short:<14} {uname:<16} {chuoi:<12} DỪNG" + r)
+            
+    print()
+    input(rbow("  [Enter=Quay lại]"))
+
+def dung_ngam():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print()
+    print(rbow("  ╔══════════════════════════════════════════════╗"))
+    print(rbow("  ║              DỪNG NUÔI TOKEN                 ║"))
+    print(rbow("  ╚══════════════════════════════════════════════╝"))
+    print()
+    with khoa_danh_sach:
+        ds = list(danh_sach_token.items())
+    if not ds:
+        print(rbow("  [!] Không có token nào đang chạy."))
+        print()
+        input(rbow("  [Enter=Quay lại]"))
+        return
+    for i, (key, info) in enumerate(ds, 1):
+        token_short = info["token"][:12] + "..." if len(info["token"]) > 12 else info["token"]
+        uname = info["bot"].uname or "?"
+        if info["alive"]:
+            print(ggrad(f"  [{i}] ĐANG NUÔI [{token_short}]::{uname}"))
+        else:
+            print(red + f"  [{i}] ĐÃ DỪNG   [{token_short}]::{uname}" + r)
+    print()
+    print(rbow("  [all]: Dừng tất cả"))
+    print()
+    chon = input(rbow("  [?] Chọn: ")).strip().lower()
+    if chon == "all":
+        with khoa_danh_sach:
+            for info in danh_sach_token.values():
+                info["bot"].run = False
+        _cho_token_dung(5.0)
+        print(ggrad("  [✓] Đã dừng tất cả token."))
+        time.sleep(1)
+        return
+    try:
+        idx = int(chon) - 1
+        if 0 <= idx < len(ds):
+            key, info = ds[idx]
+            info["bot"].run = False
+            _cho_token_dung(3.0)
+            token_short = info["token"][:12] + "..." if len(info["token"]) > 12 else info["token"]
+            print(ggrad(f"  [✓] Đã dừng token [{token_short}]::{info['bot'].uname or key}"))
+            time.sleep(1)
+        else:
+            print(rbow("  [!] Lựa chọn không hợp lệ."))
+            time.sleep(1)
+    except ValueError:
+        print(rbow("  [!] Lựa chọn không hợp lệ."))
+        time.sleep(1)
+
+def menu_sau_khi_ngam():
+    dang_nhap.set()
+    try:
+        while True:
+            os.system('cls' if os.name == 'nt' else 'clear')
+            print()
+            print(rbow("  ╔══════════════════════════════════════════════╗"))
+            print(rbow("  ║              MENU QUẢN LÝ NUÔI               ║"))
+            print(rbow("  ╠══════════════════════════════════════════════╣"))
+            print(rbow("  ║ [1] Xem trạng thái & thời gian nuôi          ║"))
+            print(rbow("  ║ [2] Dừng nuôi token                          ║"))
+            print(rbow("  ║ [0] Dừng tất cả & thoát                      ║"))
+            print(rbow("  ╚══════════════════════════════════════════════╝"))
+            print()
+            chon = input(rbow("  [!] Chọn: ")).strip()
+            if chon == "1":
+                xem_thoi_gian()
+            elif chon == "2":
+                dung_ngam()
+            elif chon == "0":
+                print(rbow("  [!] Đang dừng tất cả token và thoát..."))
+                with khoa_danh_sach:
+                    for info in danh_sach_token.values():
+                        info["bot"].run = False
+                _cho_token_dung(5.0)
+                return
+            else:
+                print(rbow("  [!] Lựa chọn không hợp lệ."))
+                time.sleep(0.8)
+    finally:
+        with khoa_queue:
+            hang_doi_log.clear()
+        dang_nhap.clear()
+
+def main():
+    bn()
+    print()
+    print()
+    while True:
+        tf = nhap_an_toan("  [?] File token (mỗi dòng 1 token): ")
+        if tf == "":
+            print(rbow("  [!] Không hợp lệ"))
+            continue
+        try:
+            with open(tf, "r", encoding="utf-8") as f:
+                tks = [l.strip() for l in f if l.strip()]
+            if not tks:
+                print(rbow("  [!] File token trống."))
+                continue
+            tks = list(dict.fromkeys(tks))
+            break
+        except FileNotFoundError:
+            print(rbow("  [!] Không thấy file token."))
+            
+    print(rbow("\n  == CẤU HÌNH NUÔI =="))
+    act = nhap_an_toan("  [?] Tên trạng thái game: ") or "chill 🌫️"
+    note = nhap_an_toan("  [?] Tên trạng thái tùy chỉnh: ")
+    hours = int(nhap_an_toan("  [?] Số giờ nuôi mỗi acc : ") or "3")
+    actions = int(nhap_an_toan("  [?] Số hành động mỗi giờ: ") or "20")
+    
+    print()
+    linf(f"Tổng cộng {len(tks)} token")
+    linf(f"Tên game: {act}")
+    linf(f"Thời gian: {hours} giờ/acc | {actions} hành động/giờ")
+    print(rbow("  " + "─" * 50))
+    print()
+    
+    ket_qua = {}
+    
+    for tk in tks:
+        try:
+            threading.Thread(target=rbot, args=(tk, act, note, hours, actions, ket_qua), daemon=True).start()
+            time.sleep(0.3)
+        except Exception:
+            in_chet(tk)
+            with khoa_ket_qua:
+                ket_qua[tk] = "chet"
+                
+    print()
+    print(rbow("  [⏳] Đang chờ token kết nối..."))
+    thoi_gian_cho = 60
+    bat_dau = time.time()
+    so_token = len(tks)
+    
+    while time.time() - bat_dau < thoi_gian_cho:
+        with khoa_ket_qua:
+            so_song = sum(1 for v in ket_qua.values() if v == "song")
+            so_chet = sum(1 for v in ket_qua.values() if v == "chet")
+        if so_song + so_chet >= so_token:
+            break
+        time.sleep(0.5)
+        
+    time.sleep(1.0)
+    xa_hang_doi()
+    with khoa_danh_sach:
+        so_online_cuoi = sum(1 for v in danh_sach_token.values() if v["alive"])
+        
+    print()
+    linf(f"Kết nối xong: {so_online_cuoi}/{so_token} token online")
+    print(rbow("  " + "─" * 50))
+    time.sleep(1)
+    
+    menu_sau_khi_ngam()
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
