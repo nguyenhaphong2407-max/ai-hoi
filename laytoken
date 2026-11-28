@@ -1,0 +1,119 @@
+import requests, json, random, time, os
+hoaian_1="https://discord.com/api/v9"
+hoaian_2=f"{hoaian_1}/auth/login"
+hoaian_3=f"{hoaian_1}/auth/mfa/totp"
+hoaian_4=3
+hoaian_5="\033[91m";hoaian_6="\033[31m";hoaian_7="\033[38;5;88m"
+hoaian_8="\033[97m";hoaian_9="\033[92m";hoaian_10="\033[37m"
+hoaian_11="\033[1m";hoaian_12="\033[2m";hoaian_13="\033[0m"
+
+def hoaian_14(): os.system("cls" if os.name=="nt" else "clear")
+
+def hoaian_15():
+    print(f"{hoaian_5}{hoaian_11}\n By:Le Hoai An X Ha Phog{hoaian_13}")
+    print(f"{hoaian_7}{hoaian_12}        Lấy token nhanh gọn lẹ{hoaian_13}")
+
+def hoaian_16(): print(f"{hoaian_7}══════════════════════════════════════════{hoaian_13}")
+
+def hoaian_18():
+    hoaian_19=requests.Session()
+    hoaian_19.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36","Accept":"*/*","Accept-Language":"vi-VN,vi;q=0.9,en;q=0.8","Content-Type":"application/json","X-Discord-Locale":"vi","Origin":"https://discord.com","Referer":"https://discord.com/login"})
+    return hoaian_19
+
+def hoaian_20(hoaian_19):
+    try: return hoaian_19.get(f"{hoaian_1}/experiments",timeout=10).headers.get("X-Fingerprint")
+    except: return None
+
+def hoaian_22(hoaian_19,hoaian_23,hoaian_24,hoaian_25=None):
+    hoaian_26={"login":hoaian_23,"password":hoaian_24,"undelete":False,"captcha_key":None,"login_source":None,"gift_code_sku_id":None}
+    hoaian_27={"X-Fingerprint":hoaian_25} if hoaian_25 else {}
+    try: return hoaian_19.post(hoaian_2,data=json.dumps(hoaian_26),headers=hoaian_27,timeout=15)
+    except: return None
+
+def hoaian_28(hoaian_19,hoaian_29,hoaian_30,hoaian_25=None):
+    hoaian_31={"ticket":hoaian_29,"mfa_type":"totp","code":hoaian_30}
+    hoaian_27={"X-Fingerprint":hoaian_25} if hoaian_25 else {}
+    try: return hoaian_19.post(hoaian_3,data=json.dumps(hoaian_31),headers=hoaian_27,timeout=15)
+    except: return None
+
+def hoaian_32(hoaian_19,hoaian_33):
+    if hoaian_33 is None: return None
+    try: hoaian_34=hoaian_33.json()
+    except: return None
+    return hoaian_34.get("token") if isinstance(hoaian_34,dict) else None
+
+def hoaian_35(hoaian_19):
+    for hoaian_36 in hoaian_19.cookies:
+        if hoaian_36.name=="token" and hoaian_36.value: return hoaian_36.value
+    return None
+
+def hoaian_37(hoaian_23,hoaian_24,hoaian_38=None):
+    hoaian_19=hoaian_18();hoaian_25=hoaian_20(hoaian_19)
+    for hoaian_39 in range(1,hoaian_4+1):
+        hoaian_33=hoaian_22(hoaian_19,hoaian_23,hoaian_24,hoaian_25)
+        if hoaian_33 is None: time.sleep(3*hoaian_39);continue
+        if hoaian_33.status_code==200:
+            hoaian_40=hoaian_32(hoaian_19,hoaian_33) or hoaian_35(hoaian_19)
+            return (True,hoaian_40) if hoaian_40 else (False,"Đã đăng nhập nhưng k thể lấy token")
+        if hoaian_33.status_code==400:
+            try: hoaian_34=hoaian_33.json()
+            except: hoaian_34={}
+            if hoaian_34.get("captcha_key"): return False,f"Yêu cầu capcha: {hoaian_34.get('captcha_sitekey')}"
+            if hoaian_34.get("mfa") and hoaian_34.get("ticket"):
+                if not hoaian_38: return False,f"MFA REQUIRED ticket={hoaian_34.get('ticket')}"
+                hoaian_41=hoaian_28(hoaian_19,hoaian_34["ticket"],hoaian_38,hoaian_25)
+                if hoaian_41 is not None and hoaian_41.status_code==200:
+                    hoaian_40=hoaian_32(hoaian_19,hoaian_41) or hoaian_35(hoaian_19)
+                    if hoaian_40: return True,hoaian_40
+                return False,"mfa k thành công"
+            if hoaian_34.get("verify") or hoaian_34.get("new_ip") or hoaian_34.get("email_verification"):
+                print(f"{hoaian_7}[*]{hoaian_8} Đang chờ xác thực địa chỉ IP{hoaian_13}")
+                for _ in range(60):
+                    time.sleep(5)
+                    hoaian_43=hoaian_19.get(f"{hoaian_1}/users/@me",timeout=10)
+                    if hoaian_43.status_code==200:
+                        hoaian_40=hoaian_35(hoaian_19)
+                        if hoaian_40: return True,hoaian_40
+                return False,"Hết thời gian chờ xác thực IP"
+            return False,f"Đăng nhập k thành công: {hoaian_34}"
+        if hoaian_33.status_code==429:
+            hoaian_44=30
+            try: hoaian_44=hoaian_33.json().get("retry_after",30)
+            except: pass
+            time.sleep(float(hoaian_44)+random.uniform(1,3));continue
+        if hoaian_33.status_code==401: return False,"Sai mật khẩu"
+        return False,f"HTTP {hoaian_33.status_code}: {hoaian_33.text[:200]}"
+    return False,"Hết lượt thử"
+
+def hoaian_45(hoaian_40,hoaian_46):
+    with open(hoaian_46,"a",encoding="utf-8") as hoaian_47: hoaian_47.write(hoaian_40+"\n")
+
+def hoaian_48(hoaian_40):
+    hoaian_16()
+    hoaian_49=input(f"{hoaian_5}[?]{hoaian_8} Lưu file token? (y/Enter): {hoaian_13}").strip().lower()
+    if hoaian_49=="": print(f"{hoaian_6}[-]{hoaian_8} Không lưu{hoaian_13}");return
+    if hoaian_49 in ("y","yes"):
+        hoaian_50=input(f"{hoaian_5}[?]{hoaian_8} Đặt tên file (không cần đuôi): {hoaian_13}").strip() or "Hoaian"
+        hoaian_46=hoaian_50 if hoaian_50.endswith(".txt") else hoaian_50+".txt"
+        hoaian_45(hoaian_40,hoaian_46)
+        print(f"{hoaian_5}[+]{hoaian_8} Đã lưu vào {hoaian_46}{hoaian_13}")
+    else: print(f"{hoaian_6}[-]{hoaian_8} Không lưu{hoaian_13}")
+
+def hoaian_51():
+    while True:
+        hoaian_14();hoaian_15();hoaian_16()
+        hoaian_23=input(f"{hoaian_5}┌─[{hoaian_8}Gmail/SĐT{hoaian_5}]\n└──➤ {hoaian_13}").strip()
+        hoaian_24=input(f"{hoaian_5}┌─[{hoaian_8}Mật khẩu{hoaian_5}]\n└──➤ {hoaian_13}").strip()
+        hoaian_38=input(f"{hoaian_5}┌─[{hoaian_8}2FA (bỏ trống nếu không có){hoaian_5}]\n└──➤ {hoaian_13}").strip() or None
+        hoaian_16();print(f"{hoaian_7}[*]{hoaian_8} Đang đăng nhập...{hoaian_13}")
+        hoaian_52,hoaian_53=hoaian_37(hoaian_23,hoaian_24,hoaian_38)
+        if hoaian_52:
+            print(f"{hoaian_9}[SUCCESS]{hoaian_13}")
+            print(f"{hoaian_10}{hoaian_53}{hoaian_13}")
+            hoaian_48(hoaian_53)
+        else: print(f"{hoaian_6}[THẤT BẠI]{hoaian_8} {hoaian_53}{hoaian_13}")
+        hoaian_16()
+        if input(f"{hoaian_5}[0]{hoaian_8} Thoát | {hoaian_5}[Enter]{hoaian_8} Tiếp tục: {hoaian_13}").strip()=="0":
+            print(f"{hoaian_5}{hoaian_11}Tạm biệt{hoaian_13}");break
+
+if __name__=="__main__": hoaian_51()
