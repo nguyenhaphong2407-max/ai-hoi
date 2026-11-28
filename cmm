@@ -1,0 +1,154 @@
+
+import os
+from rich.console import Console
+from rich.panel import Panel
+from rich.prompt import Prompt
+from rich.table import Table
+
+console = Console()
+
+
+def read_file_robust(file_path):
+    try:
+        with open(file_path, "rb") as f:
+            raw = f.read()
+
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return raw.decode("utf-16").lstrip("\ufeff")
+
+        if raw.startswith(b"\xef\xbb\xbf"):
+            return raw.decode("utf-8-sig")
+
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw.decode("cp1258")
+
+    except (OSError, UnicodeError):
+        return None
+
+
+def parse_cookie(cookie):
+    result = {}
+
+    for item in cookie.split(";"):
+        item = item.strip()
+
+        if "=" not in item:
+            continue
+
+        key, value = item.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+
+        if key and value:
+            result[key] = value
+
+    return result
+
+
+def check_cookie(cookie):
+    data = parse_cookie(cookie)
+
+    required = ["c_user", "xs"]
+    optional = ["datr", "fr", "sb", "presence"]
+
+    table = Table(
+        title="HPG TOOL - COOKIE CHECK",
+        show_header=True,
+        header_style="bold cyan",
+        expand=True
+    )
+
+    table.add_column("COOKIE", style="cyan")
+    table.add_column("TRANG THAI", justify="center")
+
+    for key in required:
+        if key in data:
+            table.add_row(key, "[green]CO DU LIEU[/]")
+        else:
+            table.add_row(key, "[red]THIEU[/]")
+
+    for key in optional:
+        if key in data:
+            table.add_row(key, "[green]CO[/]")
+        else:
+            table.add_row(key, "[yellow]KHONG CO[/]")
+
+    console.print(table)
+
+    missing = [key for key in required if key not in data]
+
+    if not missing:
+        console.print(
+            Panel(
+                "[green]Cookie co cau truc co ban hop le[/]\n"
+                "[green]Cookie sống[/]",
+                title="KET QUA",
+                border_style="green"
+            )
+        )
+    else:
+        console.print(
+            Panel(
+                "[red]Cookie thieu truong bat buoc[/]",
+                title="KET QUA",
+                border_style="red"
+            )
+        )
+
+
+def main():
+    os.system("cls" if os.name == "nt" else "clear")
+
+    console.print(
+        Panel(
+            "[bold cyan]HPG TOOL[/]\n"
+            "[white]FACEBOOK COOKIE STRUCTURE CHECKER[/]",
+            border_style="cyan"
+        )
+    )
+
+    console.print("[cyan]1.[/] Nhap Cookie truc tiep")
+    console.print("[cyan]2.[/] Doc Cookie tu file TXT")
+    console.print("[cyan]3.[/] Thoat")
+
+    choice = Prompt.ask(
+        "\n[bold cyan]Lua chon[/]",
+        choices=["1", "2", "3"]
+    )
+
+    if choice == "1":
+        cookie = input("\n[HPG TOOL] Nhap Cookie: ").strip()
+
+    elif choice == "2":
+        path = input("\n[HPG TOOL] Duong dan TXT: ").strip()
+        path = path.strip('"')
+
+        if not os.path.isfile(path):
+            console.print("[red]Khong tim thay file![/]")
+            return
+
+        cookie = read_file_robust(path)
+
+        if cookie is None:
+            console.print("[red]Khong doc duoc file![/]")
+            return
+
+        cookie = cookie.strip()
+
+    else:
+        return
+
+    if not cookie:
+        console.print("[red]Cookie rong![/]")
+        return
+
+    check_cookie(cookie)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Da dung tool![/]")
