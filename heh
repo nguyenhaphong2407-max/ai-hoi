@@ -1,0 +1,2212 @@
+import requests
+import re
+import ssl
+import certifi
+import json
+import os
+import sys
+import time
+import datetime
+import random
+import string
+from bs4 import BeautifulSoup
+import httpx
+import socket
+from colorama import init, Fore, Back, Style
+
+init(autoreset=True)
+
+R = Fore.RED
+G = Fore.GREEN
+Y = Fore.YELLOW
+B = Fore.BLUE
+C = Fore.CYAN
+M = Fore.MAGENTA
+W = Fore.WHITE
+BR = Style.BRIGHT
+RS = Style.RESET_ALL
+
+def print_banner(speed=0.0000000000001):
+    os.system('cls' if os.name == 'nt' else 'clear')
+    banner = f"""
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡠⢔⣦⣶⣿⣿⣿⣿⡷⠖⠒⠀⠀⠀⠀⠀⠀⠀⠀⣀⠀⠉⠁⠂⠀⠀⢀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⣰⠶⣦⡤⣄⠀⠀⠀⠀⠀⠀⣠⠖⢩⣶⣿⣿⣿⣿⣿⠟⢉⣠⠔⠊⠁⠀⠀⠀⣀⣄⠀⠀⠉⠑⢦⣠⣤⣤⡀⠀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣌⡧⡾⠀⠀⠀⠀⡠⠊⢁⣴⣿⣿⣿⣿⣿⢟⣠⡾⠟⠁⠀⣀⣤⣶⠞⣫⠟⠁⠀⢀⠄⠀⢀⠙⢿⣿⣿⣷⣄
+                                  ⠀⠀⠀⠀⢠⠀⠀⠀⠀⠀⠉⠉⠁⠀⠀⣠⣾⣶⣶⣿⣿⣿⣿⣿⣿⣷⡿⠋⣀⣤⣶⣿⣿⣋⣴⡞⠁⠀⠀⣠⠊⠀⠀⢸⡄⢨⣿⣿⣿⣿
+                                  ⠀⠀⠀⠀⠀⢃⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⣿⠿⠿⢻⣿⣿⣿⣿⣿⣿⠿⠛⢉⣴⣿⢿⣿⠏⠀⠀⠀⡴⠃⣰⢀⠀⢸⣿⣤⣏⢻⣿⣿
+                                  ⠀⠀⠀⠀⠀⠘⡆⠀⠀⠀⠀⠀⢀⣾⡿⣿⡿⠁⠀⢀⣾⣿⣿⣿⡿⠋⠁⠀⠀⣠⣿⠟⢡⣿⡟⠀⢀⣤⣾⠁⣼⣿⢸⡇⢸⣿⣿⣿⡈⣿⣿
+                                  ⠀⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢀⣾⠋⣼⣿⠁⢀⠀⣼⣿⣿⠟⠁⠀⠀⠀⣰⡿⠋⢠⣿⡿⠁⢠⣾⣿⡏⢀⣿⣿⣾⣿⢸⣿⣿⣿⡇⢹⣿
+                                  ⠀⠀⠀⢰⡶⣤⣤⣄⠀⠀⠀⡼⠁⣼⣿⣿⣾⣿⣰⣿⠟⠁⠀⠀⠀⠀⢠⡿⠁⠀⣾⣿⠃⢠⣿⢿⡿⠁⠸⢿⣿⣿⣿⣿⣿⣿⣿⣿⠸⣿
+                                  ⠀⠀⠀⠘⣧⣈⣷⡟⠀⠀⣰⠁⡼⢻⣿⣿⣿⣿⡿⠋⠀⠀⠂⠒⠒⠒⣾⠋⠀⢠⣿⡏⢠⣿⢃⡿⠁⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⠀⣿
+                                  ⠀⠀⠀⠀⠈⠉⠁⠀⠀⢠⠇⣰⠁⠸⣹⣿⣿⠟⠀⠀⠀⠀⠀⠀⠀⠐⡇⠀⠀⢸⣿⢃⣿⠋⣿⡀⠀⠀⠀⠈⣿⣿⣿⣿⣿⣿⣿⣿⠀⡇
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⣰⠃⡀⢀⣿⣿⡏⢘⣶⣶⣶⣷⣒⣄⠀⠀⠀⠀⠀⠸⣿⣾⠃⠰⠁⠙⢦⡀⠀⠀⢹⣿⣿⣿⣿⣿⣿⣿⢠⡇
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⡔⢁⠞⢁⣾⣿⣿⣷⠟⠁⣠⣾⣿⣿⣧⠀⠀⠀⠀⠀⠀⣿⡏⠀⠀⠀⠀⠀⠙⢦⡀⠀⢿⣿⣿⣿⣿⣿⣿⣸⠃
+                                  ⠀⠀⠀⠀⠀⠀⠀⣠⣾⡖⠁⣠⣾⣿⣿⣿⡏⠀⢰⠿⢿⣿⣯⣼⠁⠀⠀⠀⠀⠀⠹⠀⠀⠀⠀⠀⠀⠀⠀⠈⠢⢬⣿⣿⡘⣿⣿⣏⣿⠀
+                                  ⠀⠀⠀⠀⠀⣠⣾⢟⠋⣠⣾⣿⡿⠋⢿⣿⠀⠀⢼⠀⠀⢀⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣙⣷⣴⣆⡀⠀⠀⠈⢿⣧⠸⣿⣿⣿⣿
+                                  ⠀⠀⢀⡤⠞⢋⣴⣯⣾⡿⠟⠋⠀⠀⢸⣿⡆⠀⠸⡀⠉⢉⡼⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⣿⣿⣿⣿⣿⣶⣆⠀⠈⢿⣧⠹⣿⣿⣿
+                                  ⠀⠀⠀⣸⣶⣿⣿⠟⠋⠀⠀⠀⠀⣴⡎⠈⠻⡀⠈⠛⠋⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⠿⠛⠛⠻⣿⣬⡏⠻⣷⡀⠈⢻⣿⣿⣿⣿
+                                  ⢂⣠⣴⣿⡿⢋⣼⣿⣿⣿⣿⣿⠋⢹⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠺⡄⠀⠀⢀⡾⣿⠁⠀⢹⡇⠀⢠⣿⣿⣿⣿
+                                  ⣿⣿⣽⣯⣴⣿⣿⠿⡿⠟⠛⢻⡤⠚⠢⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⡇⠈⠉⢉⡴⠃⠀⠀⢸⠇⢠⣿⣿⣿⣿⣿
+                                  ⣿⡇⣿⠿⣯⡀⠀⠀⠈⣦⡴⠋⠀⠀⢀⠨⠓⠤⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⠷⠒⠋⠀⠀⠀⠀⠃⣴⣿⠿⣡⣿⠏⠀
+                                  ⠁⠀⠃⠀⠈⠳⣤⠴⡻⠋⠀⢀⡠⠊⠁⠀⠀⢀⡽⢄⠀⠘⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣾⣿⠏⣺⠟⠁⠀⠀
+                                  ⠀⠀⠀⠀⠀⡰⠋⢰⠁⠀⠀⠀⠀⠀⣀⠤⠊⠁⠀⠀⢱⡀⠘⢆⡀⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠠⠖⠛⠛⢉⣤⠞⠁⠀⠀⠀⠀
+                                  ⠀⠀⠀⠀⡜⠁⠀⠈⢢⡀⠀⠀⠀⠀⠁⠀⠀⠀⣀⠔⠋⢱⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⡞⠉⠀⠀⠀⣀⠀⠀⠈
+                                  ⠀⠀⠀⡜⠀⠀⠀⠀⢰⠑⢄⠀⠀⠀⠀⠀⠀⠊⠀⢀⣀⢀⠇⠀⡠⠒⠒⢶⠈⠉⠑⡖⠈⠓⢢⠤⢄⣀⣴⣾⣏⠉⠛⠋⠉⠉⠀⠀⠀⢠
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⢸⠀⠀⠑⣄⡀⠀⠀⠀⠀⠀⠀⣹⡿⢤⣼⠃⠀⠀⢸⠀⠀⠀⡇⠀⠀⢸⠀⠀⠈⣿⣿⣿⣦⣀⣀⣀⣀⣀⣶⢶⣿
+                                  ⠀⠀⠀⠀⠀⣠⠔⠒⢻⠀⠀⠀⠃⠉⠒⠤⣀⡀⠤⠚⠁⣇⡰⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠌⠀⠀⣰⠟⠋⠁⠀⠀⠀⠀⠈⠉⠛⠦⡻
+                                  ⠀⠀⠀⠀⠀⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⡏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠑⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⠃⠹⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠚⠀⠀⠈⠓⠤⣀⡀⠀⠀⠀⠀⠀⠀⢀⣠⠔⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⠈⠉⠉⠉⠉⠉⡁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+აづᡕᠵ᠊ᡃ່࡚ࠢ࠘ ⸝່ࠡࠣ᠊߯᠆ࠣ࠘ᡁࠣ࠘᠊᠊ࠢ࠘~~~~♡૮₍ ˃ ⤙ ˂ ₎
+ʕっ•ᴥ•ʔっ")                                     
+ʕっ•ᴥ•ʔっ")
+═════════════════════════════════════════════════
+FACEBOOK MESSENGER TOOL
+Dev: Ha Phg   
+Fb: Phong Phong 
+Zalo: 0333513222
+Tiktok: @nghaphong_
+ ═════════════════════════════════════════════════
+    """
+    for i in range(len(banner)):
+        print(banner[i], end='', flush=True)
+        time.sleep(speed)
+    print()
+
+def print_success_message():
+    message = f"{BR}{G}╭{'─'*50}╮\n{BR}{G}│{W} Đúng Mật Khẩu! Chào Mừng Chủ Nhân! {G}{' '*(14)}│\n{BR}{G}╰{'─'*50}╯"
+    print(message)
+    time.sleep(0.5)
+
+def print_loading_system():
+    message = f"{BR}{Y}Đang tiến hành vào hệ thống{W}"
+    print(message, end='', flush=True)
+    for _ in range(3):
+        print(f"{Y}.{W}", end='', flush=True)
+        time.sleep(0.5)  
+    print()  
+    time.sleep(1)
+
+def check_password():
+    print_banner(speed=0.0000000000001)
+    
+    password = "1"
+    attempts = 3
+    
+    while attempts > 0:
+        print(f"\n{BR}{W}═════════════════════════════════════════════════")
+        input_pass = input(f"{BR}{G}🔑 {W}Nhập mật khẩu tool ( 1 ): {BR}").strip()
+        
+        if input_pass == password:
+            print_success_message()
+            print_loading_system()  
+            return True
+        else:
+            attempts -= 1
+            if attempts > 0:
+                print(f"\n{BR}{R}Mật Khẩu Sai !!! Còn {attempts} lần nhập lại{W}")
+            else:
+                print(f"\n{BR}{R}╭{'─'*50}╮")
+                print(f"{BR}{R}│{Y} Không Phải Chủ Nhân Của Tool !!! {R}│")
+                print(f"{BR}{R}╰{'─'*50}╯")
+                print(f"{BR}{Y} Tool sẽ tắt trong 3 giây...{W}")
+                for i in range(3, 0, -1):
+                    print(f"{BR}{R} {i}...", end='', flush=True)
+                    time.sleep(1)
+                os.system('cls' if os.name == 'nt' else 'clear')
+                sys.exit()
+    
+    return False
+
+def print_menu(title, options):
+    max_width = max(len(opt) for opt in options) + 4
+    border = f"{BR}{C}╭{'─'*(max_width+2)}╮"
+    print(f"\n{border}")
+    print(f"{BR}{C}│ {M}{title.center(max_width)}{BR}{C} │")
+    print(f"{BR}{C}├{'─'*(max_width+2)}┤")
+    for idx, opt in enumerate(options, 1):
+        print(f"{BR}{C}│ {G}{idx}. {opt.ljust(max_width-3)}{BR}{C} │")
+    print(f"{BR}{C}╰{'─'*(max_width+2)}╯")
+
+messages_2c = [
+    "mau len","nhanh len","cham v","can a","giup k","ho ccho","hay doi ","a da ","dit m","cho m ","nhanh nha ","ccho ngu","m hai","hai v","ccho đi","dien hai","di ccho oi","m xem ","dien hai","cho tao","xem ha ","ccho phe","chx gap","ai phe","nhu m","day ccho","ccho nha","m ngu ","du v ","sao cho ","ngu v","ha cho","m thik","dung a","k ha","ccho phe","bai a","cay a ","k ha","ccho t","bt m","cay lam","ngoan di","cali ty","a cho ","m it ","tinh trung","uong nha","ccho phe","nhin m","nhu chat ","thai cua ","xa ran ","cua t ","do ccho","phe 44","di phe","qua chet","me m ","di 44","di e","song lmj","cho chat","dat ha","ccho m ","me m ","bi a","cho 10thk","sida dit","nat lon ","r do","dag tren","benh vien","do ccho","thk cha","m hom ","qua thay","me m","bi dit","len 44","r do","ado ","t ms","nghe tin","con me ","m chet","r do","len nhan","xac 2","ccho gia ","nha m","di k ","ton cho","de xac","nguoi khac","nhanh len","con nghich","tu lo","hau su","di nhanh","len ccho","lm di","nha","xin chia","vui cung","dat nc","nha","m cham v","nhanh len","hang len","nhanh nhu t","ne ccho","ccho ga","m chay","ak ccho","so t","m ngu","a ccho","may ngon","tao lao","ra tap","tao a","ccho phe","ngon ai","day ccho","con di cho","copy ngon","phe ak","s kia","manh chu","tk ngu","sua ak","sua k","son mau","le mau","hang cai","le cai","son k","son ak","manh ak","s vay","hang cai","duoi ak","tk ngu","ccho","sua mau","le ma","manh di","co ti","le ti","clm","phe ak","cn di","chat mau","keng k","keng ak","keng ngay","manh cai","le nua","sua nua","chat mau","s ay","son cai","le cai","tk du","du ak","lo lo","on k","k ak","phe v","o o","cham v","lag ak","ngu v","kaka","r x","win ak","vtr ak","noti ak","ez v","ei ei","s do","chat k","chat ak","hang dei","le cai","son mau","em rai","le ma","cham v","slow v","bai ak","ei ku","dit mm","sua mau","so ak","rum ak","oc c","le k","le ma","cn di","tat ak","kem v","sua mau","le ti","co ti","mau nao","em rai","manh ma","sua k","son le","hang de","manh de","yeu v","cay ak","clm","kaka","ngu cay","met ak","kmm","sua len","son len","hang de","ngu ak","le ei","sua cai","le nao","sua chu","phe ak","tk ga","hang de","manh nua","son ma","ngu ak","tk oc","chat mau","s ay","sua e","le e","manh ma","phe ak","tk ga","s vay","sua cai","le ma","o kia","tk ngu","manh k","slow ak","speed dei","phe ak","phe v","oc c","cn di","tat ak","clm","phe vat","sua mau","em rai","manh cai","le cai","s do","sua e","le e","manh di","yeu v","run ak","keng ngay","keng ma","manh k","sua k","sua ak","sua de","manh chu","manh nua","s kia","manh ma","phe ak","s kia","manh chu","tk ngu","sua ak","sua k","son mau","le mau","hang cai","le cai","son k","son ak","manh ak","s vay","hang cai","duoi ak","tk ngu","ccho","sua mau","le ma","manh di","co ti","le ti","clm","phe ak","cn di","chat mau","keng k","keng ak","keng ngay","manh cai","le nua","sua nua","chat mau","s ay","son cai","le cai","tk du","du ak","lo lo","on k","k ak","phe v","o o","cham v","lag ak","ngu v","kaka","r x","win ak","vtr ak","noti ak","ez v","ei ei","s do","chat k","chat ak","hang dei","le cai","son mau","em rai","le ma","cham v","slow v","bai ak","ei ku","dit mm","sua mau","so ak","rum ak","oc c","le k","le ma","cn di","tat ak","kem v","sua mau","le ti","co ti","mau nao","em rai","manh ma","sua k","son le","hang de","manh de","yeu v","cay ak","clm","kaka","ngu cay","met ak","kmm","sua len","son len","hang de","ngu ak","le ei","sua cai","le nao","sua chu","phe ak","tk ga","hang de","manh nua","son ma","ngu ak","tk oc","chat mau","s ay","sua e","le e","manh ma","phe ak","tk ga","s vay","sua cai","le ma","o kia","tk ngu","manh k","slow ak","speed dei","phe ak","phe v","oc c","cn di","tat ak","clm","phe vat","sua mau","em rai","manh cai","le cai","s do","sua e","le e","manh di","yeu v","run ak","keng ngay","keng ma","manh k","sua k","sua ak","sua de","manh chu","manh nua","s kia","manh ma","phe ak","s kia","manh chu","tk ngu","sua ak","sua k","son mau","le mau","hang cai","le cai","son k","son ak","manh ak","s vay","hang cai","duoi ak","tk ngu","ccho","sua mau","le ma","manh di","co ti","le ti","clm","phe ak","cn di","chat mau","keng k","keng ak","keng ngay","manh cai","le nua","sua nua","chat mau","s ay","son cai","le cai","tk du","du ak","lo lo","on k","k ak","phe v","o o","cham v","lag ak","ngu v","kaka","r x","win ak","vtr ak","noti ak","ez v","ei ei","s do","chat k","chat ak","hang dei","le cai","son mau","em rai","le ma","cham v","slow v","bai ak","ei ku","dit mm","sua mau","so ak","rum ak","oc c","le k","le ma","cn di","tat ak","kem v","sua mau","le ti","co ti","mau nao","em rai","manh ma","sua k","son le","hang de","manh de","yeu v","cay ak","clm","kaka","ngu cay","met ak","kmm","sua len","son len","hang de","ngu ak","le ei","sua cai","le nao","sua chu","phe ak","tk ga","hang de","manh nua","son ma","ngu ak","tk oc","chat mau","s ay","sua e","le e","manh ma","phe ak","tk ga","s vay","sua cai","le ma","o kia","tk ngu","manh k","slow ak","speed dei","phe ak","phe v","oc c","cn di","tat ak","clm","phe vat","sua mau","em rai","manh cai","le cai","s do","sua e","le e","manh di","yeu v","run ak","keng ngay","keng ma","manh k","sua k","sua ak","sua de","manh chu","manh nua","s kia","manh ma","phe ak","s kia","manh chu","tk ngu","sua ak","sua k","son mau","le mau","hang cai","le cai","son k","son ak","manh ak","s vay","hang cai","duoi ak","tk ngu","ccho","sua mau","le ma","manh di","co ti","le ti","clm","phe ak","cn di","chat mau","keng k","keng ak","keng ngay","manh cai","le nua","sua nua","chat mau","s ay","son cai","le cai","tk du","du ak","lo lo","on k","k ak","phe v","o o","cham v","lag ak","ngu v","kaka","r x","win ak","vtr ak","noti ak","ez v","ei ei","s do","chat k","chat ak","hang dei","le cai","son mau","em rai","le ma","cham v","slow v","bai ak","ei ku","dit mm","sua mau","so ak","rum ak","oc c","le k","le ma","cn di","tat ak","kem v","sua mau","le ti","co ti","mau nao","em rai","manh ma","sua k","son le","hang de","manh de","yeu v","cay ak","clm","kaka","ngu cay","met ak","kmm","sua len","son len","hang de","ngu ak","le ei","sua cai","le nao","sua chu","phe ak","tk ga","hang de","manh nua","son ma","ngu ak","tk oc","chat mau","sua di","co len em","m slow ak","m sao kia","con ngu an cut trau","m ot cha ro ma","clm ngu ak kk","a ba vcl","thk n/g/u tat ngon ak","m con gi khac ko","sao dos ccho ey","m run ak","con bem n/g/u","ot tui cha dot tu chet cmm ak","sao kia", "manh di ma", "kem ak", "sao kia", "son de", "run ak", "thg an hai", "cay tao ak",
+    "cay lam ak", "sao roi nhi", "bat luc ak", "lien tuc de", "tiep de m", "nhay keo k e", "ga vay e",
+    "hoc lom ak", "ko slow ma", "speed de", "hai vai l", "m dot ak", "thg oc cut", "chay de", "chat le dei",
+    "co len", "mo coi ak", "cay ak", "ccho cayya ak", "oc cac ak", "chay ak em", "sua mau dei", "sua le dei",
+    "tk dot", "tk oc dai", "sua le de", "manh kg", "manh ma e", "man ma em", "tk dot", "ui mo coi", "sua lej9 dei",
+    "oc loz ak", "tk boai ngu", "son dc kg", "oc trau ak", "le ma em", "hot nhay ma", "tk oc dai", "sua manh kg",
+    "m bi ngu ak", "sua mau kg", "oc trau ak", "speed em", "le nun ma", "tk dot cut", "bi ngu ak", "son de em",
+    "ccho dien", "nhanh vl ma", "tay ma em", "slow ak", "oc boai ak", "tk dot", "bia ngu ak", "sua le nun",
+    "phat bieu le", "tk dot nay", "mo coi me ak", "tk ngu", "sao da", "anh man mak", "cay akk", "sua mauu",
+    "sloww akk", "le em", "nhanh em", "clmkks", "con cho dien", "sua em", "speed ma", "m slow ay", "m slow vl",
+    "anh speed vkl", "le em", "clm ngu ak", "tk ga nay", "con loz", "sua le lun em", "clm dot ak", "keo man cai",
+    "man off mxh de", "kg dam ak", "tk ngu ren", "cay r ak", "cay cmnr", "m cay ro", "nhanh ti", "le len e",
+    "co de", "sap dc r", "co gang em", "bat luc r ak", "ui tk ga", "ga bat luc", "duoi r ak", "moi tay ak",
+    "kakakak", "sua le nun", "chill ma", "bth ma em", "m bat on ak", "anh dg chill", "sua manh em", "kg dc treo nha",
+    "tay vs bo de", "cn boai", "nao cho ak", "clm", "sua mau de", "ga ak m", "slow r ak m", "duoi r ak",
+    "kh nghi ngoi", "lien tuc ma", "lien tuc nun", "chat lien tuc", "le kja m", "sao roi", "dien dai ak", "le len cmm",
+    "so t ak", "clm dot ak", "anh kg bt duoi", "le ma em", "sua de", "tk dot nay", "le me ak", "tk oc bo",
+    "loan phim r ak", "oc cho", "kay roi ak", "le de m", "clm ga l", "man off kg", "kay ak em", "tk oc l",
+    "le len", "lien tuc ma", "slow kia", "oc ak", "cayy r", "muon win ak", "dot s win", "kakakk", "yeu akk may",
+    "nhanh ma", "speed vl ayh nhi", "z ha m", "m dot ak", "m dot ma e", "tk dot kakka", "🤣🤣", "slow v",
+    "le hon de", "lofi lun", "ui ga", "cay rui ak", "lien tuc de", "yeu v ak", "manh hon di", "kg dc ak",
+    "oc cho ak", "sua lien tuc ma", "clm tk dot", "lien tuc nao", "sao roi m", "slow v ak", "ngu ak em",
+    "tk dot dai cho", "liec tuc de m", "sua lien tuc", "ko dc ak", "clm slow v", "nhanh ti dc kg", "cut tay ak",
+    "tk ngheo", "m te nan ak", "phe ak", "co gang", "sap dc r", "ti nx di m", "speed xiu nx", "sap dc r do",
+    "ga v ak", "sao doa kaka", "m ngu ak", "m dot ro", "tk oc dai", "oc trau ak", "cmm dot the", "man ma m",
+    "manh nun ma", "tk dot slow v", "cay r ak", "sua de m", "lofi ma m", "sua chill v", "tk ga âkkak", "le de m",
+    "chill z", "sua lien tuc", "m that hoc ak", "m cay ak", "le ti de", "khac nx di", "ko lau ak", "ko sua ak",
+    "soa da", "bt sua kg", "moe may", "sao dot v", "that hoc ak m", "cuoiia kakak", "lien tuc nua de", "le me ak",
+    "son dj m", "tk cho dien", "hang le di m", "cho dien kg son ak", "ko vui r e", "k son chan the", "sua de m",
+    "alo", "lien tuc ma", "clmm", "tk mo coi", "dot ak m", "anh hot nhay ma", "nhanh ti", "co ti nua m",
+    "co nua", "sap dc roi do", "co len m", "deo dc r ak", "bat luc ak", "ga v em", "oc c loan luan",
+    "tk cho dien", "son di m", "bat luc ak", "moi tay r ak", "duoi ak m", "ko on r ak", "k nghi ngoi ma",
+    "speed ma m", "k speed dc ak", "oc cho z", "slow lai r ak", "sua lien tuc di", "k rot ma", "con di", "me m",
+    "duoi ak", "le ma m", "r x", "lai victory ak", "victory ak", "victory tk slow ak", "k cay ma", "sao v",
+    "cay ak m", "speed di", "dot ak m", "thg phe", "le lun", "oc cak", "sua dei", "kakâk", "le kg m", "tk dot",
+    "cay r ak", "bat luc ak", "duoi r ak", "son dei", "tk ba do", "chay kg", "son le dei", "con cho", "cho dien cay",
+    "ba m ngu", "clm rot ak", "lien tuc dei", "bo m speed", "speed ma", "kg on r ak", "oc lz ak", "tk ngu",
+    "s duoi r", "nhay ngu ak", "nhay keo kg", "tk oc heo", "bu dai ak", "loan phim ak", "bat luc r ak", "deo laiik ak",
+    "clm sua deii", "lienmienn akk", "chay ak", "le tay di", "suai le", "om han ak", "le m", "hap hoi ak", "thg phe",
+    "que tay ak", "clm ga v", "le dei", "ngu ak", "kg son ak", "slow ak", "bat luc ak", "bat luc hot nhay ak",
+    "m co hot k", "m hot j ay", "hot cut ak", "tk ga", "k speed dc", "doi hot nhay ak", "bo speed vl", "le ma may",
+    "kg son dien a", "lej dei", "clm", "sua lofi e", "kg sua ak", "sao kg sua", "kg lien tuc ak", "rot nx ak",
+    "sao ay nhi", "tk ga", "nhay ngu z", "sua dien loan ak", "co gang di", "co nua dei", "sao r", "bat luc ak m",
+    "tay speed vcl", "man kg e", "man off kg m", "tk dot ngu", "oc cho ak", "cay r ak", "het son ak", "sao slow nx r",
+    "duoi r ha", "moi tay ak", "anh uoc duoi", "anh manh vkl", "suadi em", "ot ak", "cay dien r", "kakak",
+    "anh tay ma", "speed vl ay", "m sao lai", "m slow vc", "chat cham v", "lag ak m", "dap dt ak", "cay cmnr ak",
+    "tk dot", "kg hoc ak", "ngu da", "sao do", "lien tuc di", "kg cham ma", "kakak", "tiep tuc de", "speed kg ays",
+    "kg noi ak", "tk ga", "ga cay", "ot r ak", "so bo ak", "a speed vl", "keo man kg", "thg oc dai", "co nua dei",
+    "sap dc r ay", "anh victory ak", "clm victory r", "victory r ak", "ez ak", "kaka", "lien tuc di", "sua manh",
+    "nhanh kg", "cham ak",
+]
+messages_deadly = [
+    "dot kia em =))) =)))",
+    "sao kia =))) =)))",
+    "con cho cut =))) =)))",
+    "mau len =))) =)))",
+    "mau em =))) =)))",
+    "ga ro a =))) =)))",
+    "hay nha =))) =)))",
+    "m ga =))) =)))",
+    "sua lien tuc ei =))) =)))",
+    "k nhanh a =))) =)))",
+    "chay a =))) =)))",
+    "cho deo dau =))) =)))",
+    "con di me m =))) =)))",
+    "toi chet mau =))) =)))",
+    "leu leu =))) =)))",
+    "so ah kia =))) =)))",
+    "hai vc =))) =)))",
+    "con choa nay =))) =)))",
+    "sua mau =))) =)))",
+    "con di me m =))) =)))",
+    "sua len =))) =)))",
+    "hang kia =))) =)))",
+    "con cho cay =))) =)))",
+    "soan mau =))) =)))",
+    "ghe a =))) =)))",
+    "ah manh =))) =)))",
+    "m yeu =))) =)))",
+    "th loz oi =))) =)))",
+    "yeu kia =))) =)))",
+    "sao ne =))) =)))",
+    "con di nay =))) =)))",
+    "mau len =))) =)))",
+    "me m =))) =)))",
+    "cham a =))) =)))",
+    "cay ah iia =))) =)))",
+    "so a em =))) =)))",
+    "con choa nay =))) =)))",
+    "no ga =))) =)))",
+    "ma xao kia =))) =)))",
+    "th ng u ei =))) =)))",
+    "cham cham ma xai =))) =)))",
+    "sua tiep con di =))) =)))",
+    "con cho yeu =))) =)))",
+    "day xh =))) =)))",
+    "ma xao thoi =))) =)))",
+    "huhu =))) =)))",
+    "so may bai =))) =)))",
+    "bai ah kia =))) =)))",
+    "con cho cut =))) =)))",
+    "bai ah dkd =))) =)))",
+    "dit me m =))) =)))",
+    "dit luon =))) =)))",
+    "kay ak em =))) =)))",
+    "sua len =))) =)))",
+    "con cho ga =))) =)))",
+    "ga kia =))) =)))",
+    "ga ro ma =))) =)))",
+    "choi ko =))) =)))",
+    "choi ke m =))) =)))",
+    "m van ngu =))) =)))",
+    "haha =))) =)))",
+    "ngu kia =))) =)))",
+    "con cho cut =))) =)))",
+    "ngu ma choi =))) =)))",
+    "la t dmm =))) =)))",
+    "nha con cho =))) =)))",
+    "cai con cho cai =))) =)))",
+    "m kay me r =))) =)))",
+    "kay bo r =))) =)))",
+    "leu leu =))) =)))",
+    "con cho ngu =))) =)))",
+    "sua mau =))) =)))",
+    "speed em ei =))) =)))",
+    "slow a em =))) =)))",
+    "m ga ma =))) =)))",
+    "sua kia =))) =)))",
+    "cham v o =))) =)))",
+    "cam ha em =))) =)))",
+    "cho m cam deo =))) =)))",
+    "con cho chet =))) =)))",
+    "thu cho ga =))) =)))",
+    "yeu v o =))) =)))",
+    "con di ei =))) =)))",
+    "nhanh cho t =))) =)))",
+    "dit me m cham =))) =)))",
+    "cham vc =))) =)))",
+    "sao sao =))) =)))",
+    "le tay em =))) =)))",
+    "run a em =))) =)))",
+    "soan a =))) =)))",
+    "deo cho soan =))) =)))",
+    "con cho di =))) =)))",
+    "m sao =))) =)))",
+    "sao =))) =)))",
+    "tuc bo =))) =)))",
+    "con di me m =))) =)))",
+    "yeu ma xao =))) =)))",
+    "dit me m =))) =)))",
+    "cham ro =))) =)))",
+    "hang mau =))) =)))",
+    "cho cham =))) =)))",
+    "cham nhu rua =))) =)))",
+    "son mau =))) =)))",
+    "hang le o =))) =)))",
+    "con cho lon =))) =)))",
+    "cho chet =))) =)))",
+    "cam a em =))) =)))",
+    "m cam me r =))) =)))",
+    "dung k con cho =))) =)))",
+    "cho ga kia =))) =)))",
+    "m ga =))) =)))",
+    "sao lai t =))) =)))",
+    "chat mau =))) =)))",
+    "con di ei =))) =)))",
+    "con cho ei =))) =)))",
+    "ko lai t a =))) =)))",
+    "m ga vc =))) =)))",
+    "cho duc =))) =)))",
+    "sao lai t =))) =)))",
+    "leu leu =))) =)))",
+    "th cac bde =))) =)))",
+    "ko lai t ha =))) =)))",
+    "con di =))) =)))",
+    "m ngu ma =))) =)))",
+    "ga vcl =))) =)))",
+    "doi win t =))) =)))",
+    "yeu nhu cho =))) =)))",
+    "sao win =))) =)))",
+    "me m o =))) =)))",
+    "thu ga =))) =)))",
+    "m sao em =))) =)))",
+    "m sao =))) =)))",
+    "sao na =))) =)))",
+    "ga v =))) =)))",
+    "ot r a =))) =)))",
+    "cay =))) =)))",
+    "cay kia =))) =)))",
+    "liu liu =))) =)))",
+    "bai t =))) =)))",
+    "hang le =))) =)))",
+    "ngao r =))) =)))",
+    "chua gi cam =))) =)))",
+    "t cho cam dau =))) =)))",
+    "tuc teo =))) =)))",
+    "tuc ko lmj dc =))) =)))",
+    "cay ngay =))) =)))",
+    "con cho =))) =)))",
+    "co len m =))) =)))",
+    "ot bo ko =))) =)))",
+    "tuc chet =))) =)))",
+    "haha =))) =)))",
+    "cuoi die =))) =)))",
+    "con di me m =))) =)))",
+    "mau mau =))) =)))",
+    "cho ei =))) =)))",
+    "mau len =))) =)))",
+    "cham the =))) =)))",
+    "me m chet =))) =)))",
+]
+def main_menu():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001) 
+    
+    while True:
+        options = [
+            "TOOL NHÂY MESSENGER",
+            "TOOL TREO MESSENGER",
+            "THOÁT TOOL"
+        ]
+        print_menu("Main Menu", options)
+        
+        choice = input(f"\n{BR}{W}[{M}•{W}] Nhập lựa chọn: ").strip()
+        
+        if choice == "1":
+            nhay_submenu()
+        elif choice == "2":
+            treo_submenu()
+        elif choice == "3":
+            print(f"\n{BR}{G}╭{'─'*50}╮")
+            print(f"{BR}{G}│ {W}Cảm ơn đã sử dụng tool! {G}│")
+            print(f"{BR}{G}╰{'─'*50}╯")
+            sys.exit()
+        else:
+            print(f"{BR}{R}Lựa chọn không hợp lệ!{W}")
+            time.sleep(1)
+
+def nhay_submenu():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    options = [
+        "NHÂY 2C (Mới)",
+        "NHÂY TỚI CHẾT (Mới)",
+        "NHÂY 5 6 CHỮ (Mới)",
+        "NHÂY SỚ (Mới)",
+        "NHÂY ICON (Mới)",
+        "Quay Lại Menu"
+    ]
+    print_menu("TOOL NHÂY MESSENGER", options)
+    
+    choice = input(f"\n{BR}{W}[{M}•{W}] Nhập lựa chọn: ").strip()
+    if choice == "1":
+        handle_nhay2c()
+    elif choice == "2":
+        handle_nhaychet()
+    elif choice == "3":
+    	handle_nhayidea()
+    elif choice == "4":
+    	handle_treoso()
+    elif choice == "5":
+    	handle_icon()
+    elif choice == "6":
+        return
+    else:
+        print(f"{BR}{R}Lựa chọn không hợp lệ!{W}")
+        time.sleep(1)
+
+def treo_submenu():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    options = [
+        "TREO NGÔN",
+        "Quay Lại Menu"
+    ]
+    print_menu("TOOL TREO MESSENGER", options)
+    
+    choice = input(f"\n{BR}{W}[{M}•{W}] Nhập lựa chọn: ").strip()
+    if choice == "1":
+        handle_treo()
+    elif choice == "2":
+        return
+    else:
+        print(f"{BR}{R}Lựa chọn không hợp lệ!{W}")
+        time.sleep(1)
+
+def handle_input(prompt, color):
+    return input(f"{BR}{color}{prompt}: {W}").strip()
+
+def print_status(message, status):
+    if status == "error":
+        print(f"{BR}{R}╭{'─'*50}╮")
+        print(f"{BR}{R}│{Y} {message} {R}{' '*(47-len(message))}│")
+        print(f"{BR}{R}╰{'─'*50}╯")
+    else:
+        print(f"{BR}{G}╭{'─'*50}╮")
+        print(f"{BR}{G}│{W} {message} {G}{' '*(47-len(message))}│")
+        print(f"{BR}{G}╰{'─'*50}╯")
+
+def print_boxed(message, color):
+    print(f"{BR}{color}╭{'─'*50}╮")
+    print(f"{BR}{color}│ {W}{message}{' '*(47-len(message))} {color}│")
+    print(f"{BR}{color}╰{'─'*50}╯")
+
+def start_spam(messages, color):
+    try:
+        ck = input(f"{BR}{M}Nhập Cookie Facebook: {W}").strip()
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = input(f"{BR}{C}Nhập ID Box: {W}").strip()
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+
+        while True:
+            delay_input = input(f"{BR}{B}Nhập thời gian delay (giây): {W}").strip()
+            try:
+                delay = float(delay_input)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except ValueError:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{G}Bắt đầu tấn công...", G)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, messages, delay)
+        else:
+            print_status("Không thể xác thực thông tin!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")
+
+def handle_treo():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    try:
+        ck = handle_input("Nhập Cookie Facebook", M)
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = handle_input("Nhập ID Box", C)
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+
+        file_path = handle_input("Nhập đường dẫn file nội dung", Y)
+        if not file_path:
+            print_status("Đường dẫn file không được để trống!", "error")
+            return
+        
+        if not os.path.exists(file_path):
+            print_status(f"Không tìm thấy file: {file_path}", "error")
+            return
+            
+        with open(file_path, 'r', encoding='utf-8') as f:
+            content = f.read().strip()
+            
+        if not content:
+            print_status("File nội dung rỗng!", "error")
+            return
+            
+        while True:
+            delay = handle_input("Nhập thời gian delay (giây)", B)
+            try:
+                delay = float(delay)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{G}Bắt đầu gửi tin nhắn...", G)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, content, delay, is_group=True, single_message=True)
+        else:
+            print_status("Không thể lấy user_id hoặc fb_dtsg từ cookie!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")
+def handle_nhay2c():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    try:
+        ck = handle_input("Nhập Cookie Facebook", M)
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = handle_input("Nhập ID Box", C)
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+        
+        while True:
+            delay = handle_input("Nhập thời gian delay (giây)", B)
+            try:
+                delay = float(delay)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{G}Đang nhây 2C...", G)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, messages_2c, delay)
+        else:
+            print_status("Không thể lấy user_id hoặc fb_dtsg từ cookie!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")
+        
+messages_idea = [
+    "thang ngu lon mua thuoc giam can uong di em =)) =))",
+    "sua di con cho dot",
+    "co len em, max speed de",
+    "m slow vcl ak, nhanh ti di",
+    "m sao kia, hoang loan a?",
+    "con ngu an cut trau, sủa le de",
+    "m ot cha ro ma, cmm thg ngu",
+    "clm ngu ak, sủa manh len",
+    "a ba vcl, m co trinh kh?",
+    "thk ngu tat ngon ak, con gi khac ko?",
+    "m con gi khac ko, hay chi biet nhai?",
+    "sao do ccho ey, run a ro ma",
+    "m run ak, sủa le cho cha",
+    "con bem ngu, phan khang de",
+    "ot tui cha dot tu chet cmm ak",
+    "hang hai de, tung skill ra coi",
+    "cmm cham kia, m kem v",
+    "nhay ngu ak, speed len di",
+    "speed de ccho ei, max speed coi",
+    "thg oc cak, co gang ti em",
+    "co so cha k ds, m ga ma",
+    "m slow ma cn di ngu 🤣👈",
+    "con gi khac khong v, hay nhai t ak?",
+    "thk nao tat, het ngon r ak",
+    "sao kia, coi con ngu slow vcc",
+    "keng cai de, sua loan kia ae",
+    "chicken v boa, m phe pham kk",
+    "m phan khang de, hay câm?",
+    "s do, m moi tay ak?",
+    "co gang ti em, hay run roi?",
+    "ccho bi a cha dap, tac tho r ak",
+    "coi ccho chay keo kia, m phe v",
+    "ms do da chay r ak, m ga ma",
+    "t cho m chay chx, ccho bu cac cha",
+    "tac tho cmnr ak kk🤣👈",
+    "cn bem ngu can ngon ak, m non v",
+    "thk ngu co trinh k, m ao du ak?",
+    "thg cho, bi a si nhuc cay ak",
+    "m loan ngon ak con di, phan khang le",
+    "son hang de, tung skill cua m de",
+    "sit down chx thg ngu, oc cak v boa",
+    "ccho sua dien loan jv, co ti de",
+    "co nhay noi a khong v, m phe ma",
+    "cmm thg mo coi, phe vat mxh ak",
+    "ccho sua lej de, phe pham v boa",
+    "thg rac mxh kia, phan khang vo vong ae",
+    "thg oc cac van xin cha de, goi ng cau cuu di e",
+    "dit con me a ba vll, t cho m cau cuu ma",
+    "m bi bbmxh bo roi ak, thg phe nhan",
+    "ccho cam thu ei, m oc cak ma",
+    "choi jv, m co nhanh dc nhu a kh?",
+    "thg phe, lai win r ak",
+    "a dang cap v tr, cam m an hoi nka",
+    "ms do ma thua, thg cam thu ngu si ei",
+    "m kem v sao, bai a con choi ak?",
+    "thg ao war, win noi a kh do",
+    "ngu v boa, phan khang lej de ccho",
+    "run tui a ak, co ti sat thg nao kh doa",
+    "kem coi v, sua chill de",
+    "m mai bai tui tao ma, phe vat v",
+    "moi do ma da win, game ez vcl",
+    "sao doa, dg chill ma thg ngu ei",
+    "hang hai len ti de, run chay nc dai bo roi ak",
+    "ccho so cha chay mat dep, quay lai phan khang de",
+    "thg ngu mxh ei, co gang trong vo vong ak",
+    "rot r ak, thg treo ngu",
+    "kh bang tui a nhay tay nx, show man off mxh de",
+    "m sao do, kg dam ak?",
+    "treo cham v boa, de delay nhanh ti de",
+    "treo kip tui a k do, a trum nhay ma",
+    "m toxic a de ccho, care bo de",
+    "thg oc bo, sua chill cai e🤣👈",
+    "max speed vs cha de, coi ccho tu ki kia",
+    "sua dien loan r ak, cay ak",
+    "cao phim ak, loan phim ak",
+    "thg oc dof, sua dien loan gi v e?",
+    "nhay tay vs a de, keo off kg em",
+    "ngu ak, m sua jv?",
+    "ngon tat ak, thg ngu",
+    "nao m tat v em, hieu tieng ng k?",
+    "cao phim trong vo vong ak, cau cuu kh ai giup ak",
+    "sai chinh ta kia, bien minh ak em",
+    "a win ma, thg ngu bi a cha dap",
+    "cay ak, ngu ak, ot tui a ro ma",
+    "lose r ak, nham win noi tui a kh",
+    "tool free ak, treo ngu ak, clm kk",
+    "a nhanh vl ma, m kip toc do a kh?",
+    "max speed cai? slow ak m",
+    "sao ay, don dap bo de lu ngu",
+    "game de vay, thg phe vat mxh",
+    "chay tui cha ak, tui a xin win",
+    "con oc dog, co trinh kh?",
+    "so a tminh ak, tminh hot nhay ma",
+    "thg ga ei, kem coi v",
+    "yeu sinh ly ak, thg chim teo kk",
+    "con lon tham, 2 ccho phe",
+    "reg box ma bai ak, co ti de",
+    "m lam cha mat hung ak, dang vui ma",
+    "cay ak, sua dien loan gi v?",
+    "may het pin ak, cham v thg oc",
+    "co an dc tui cha k🤣🤣🤣🤣👈",
+    "bi tui a cha dap laij cay ak, m phe ma",
+    "nhay ngu v, co noi k do",
+    "thg kem coi, culi ei",
+    "ccho kia, kiki ei, phe v boa",
+    "du ak, nhanh ti, m tat phim ak",
+    "lag r ak, so tui a r ak",
+    "dung mess thg lag ak, nhay vui ve ti kh em",
+    "chill cai de, sao m cam kia?",
+    "son hang len em, tui m phe ak",
+    "cam ak, a cho m cam chx?",
+    "son nhu luc dau cho t, lu ngu gap a Dzi la sit down",
+    "a ba ma, cam ak",
+    "a dang mxh rac nay ma, clm",
+    "a ba vcl, ccho cai ei",
+    "ccho duc ei, lu ngu cm deo co trinh kia",
+    "ga mo coi kia, m on kh em?",
+    "tho oxi chx em, gay tay chx em?",
+    "keo vui ve cai, ccho bua",
+    "coi no ngu kia ae, mo coi cha me ak",
+    "lgbt yeu duoi ei, ccho phan chu ak",
+    "m bien minh ak, ngu con cai",
+    "o lai win ak, son nhu luc dau m chui t de",
+    "run r ak, ccho cay ak",
+    "thg dau toan cut ei, me m bi a djt o trong khach san ma",
+    "bo m phai bu cu cho t khi t dg bu lon mej m ay",
+    "ccho mo coi, k cha me ak",
+    "nhuc v boa, ccho du don ak",
+    "oc cak v boa, coi ccho lgbt pen tieng",
+    "hai tet 2024 ak, phe tht su lun ay",
+    "m gia ngu ak, co trinh k?",
+    "ccho chay cha, m phe vcl lun ay",
+    "ga ma len tieng ak, a cho m len tieng chx?",
+    "thg oc dog, an cut k?",
+    "bu cac cha kh thg lgbt, lu ngu gap tui a la sit down",
+    "Ng Quang Huy ba nhay mxh, dieu gi qtrong nhac lai 3 lan",
+    "m kh dc m cay ak, ot cha ro lun kia",
+    "thg oc cho 🤔🤔🤔🤔🤔🤔",
+    "nhay dau bi a nhap acc, co ti nx de",
+    "con quy cai, nao day cut ma sua jv e?",
+    "m ngu r, du tam anh huong kh?",
+    "phe nhan cua nhan loai, coi no ngu kia",
+    "sua chill cai kh em, m so ae t ak?",
+    "cau cuu that bai ak, ccho ngu du mxh",
+    "may co ty sat thuong nao ko😂?",
+    "con di me may an cut co di🤣?",
+    "may so anh a con cho an cut:))?",
+    "anh win cmnr clm🤣",
+    "lu cave cay cha cmnr😑",
+    "cha may toi dau la lu du phai de chung",
+    "da ngu con thik to ra minh co trinh ha cn thu ngu ey",
+    "khoc r ha thuong vay",
+    "thuong cho con thu cay anh ma khong lam duoc gi",
+    "sao cho cau cuu ma cau cuu xog sao kh ai dam do giup ht vay",
+    "song chi ban hen qua v",
+    "sao con du ma con xao lon ha cn thu ngu ey",
+    "cha may chuyen hanh lu du ma",
+    "con sua hang mau len",
+    "cam la cha may goi hon may nhu goi do",
+    "con so ho la xao lon bia chuyen ai xem",
+    "nhin con di hom qua vay?",
+    "con kiep truoc chac song phe lam nhi",
+    "qua kiep nay lam lai tu dau ma sao ngu qua v",
+    "cn thu cam cai phim tat om trong tuyet vong ha",
+    "du sao lai duoc ha cn ngoi om phim go dam ba may cai ngon xua lac xua lo",
+    "ai cuu may duoc qua nay",
+    "cau cuu le di🤣",
+    "cha hong nay gio ne🤣",
+    "me may lam con cho canh cua cho nha t ma🤣",
+    "me m bi xe can loi nao kia",
+    "ra nhat ve di",
+    "me m bi cho nha anh some ma",
+    "cha ruot m la cho ma 😜",
+    "thu ngu bi cha sut ve hanh ha me ruot kia",
+    "me m bi anh treo co ma😜",
+    "cho ngu bi cha nhet cut den die ma🤣🤣🤣",
+    "khau phan an cua me m la cut ma😜",
+    "thu ngu cay kia=}",
+    "oc cac cay anh, trung dai sap bay ra ngoai r kia=)))",
+    "cha trum san nhay na bon ngu 😶‍🌫️",
+    "anh ba all san nhay ma bon ngu 🤣👈",
+    "son hang len em, sao m yeu v?",
+    "co ti nua, sao kia cham a?",
+    "hang hai len ti chu, toi sang di em eii",
+    "co gang ti eii, k dc a",
+    "con eii co de, sao m cam kia?",
+    "ga j, phan khang di con cho",
+    "cha ba san cmnr tk sua manh len dc k cho",
+    "tk ot cay kieu, dung ma",
+    "m hoan loan khi gap cha a",
+    "may con gi khac k, ga ma m xao lon vs cha m a",
+    "tk suc sinh, meu a",
+    "dau dinh tu phu, bi a da len dau len co",
+    "va le eii, sao kia?",
+    "tu bo r a, nhin a",
+    "phap lon con gai me m, m bat luc",
+    "kh lm j dc anh, sao may bat luc de anh hanh ha vay ha con cho ngu =))))",
+    "cay lam phai kh, dung k?",
+    "tk nao cho, m liem lon de khen beo a",
+    "tk oc heo, sao ga ma son v?",
+    "son nhu luc dau cho tao, sao a?",
+    "ai cho m nhai, cay lam r",
+    "tk oc heo, may nghi may lam t cay dc a?",
+    "m chi bt ngoi, tao dang hanh m ma",
+    "renh ri gao thet, trong vo vong a",
+    "tk gia gai sua hang len, hang tiep di",
+    "toi sang k em, k toi sang a",
+    "chan v, son manh len",
+    "chui nhu m deo ai nghe, coi tui no don ngu kia",
+    "ae oiii, lai win a",
+    "lai win r, lu cac cay tao lam🤣🤣",
+    "co len de, no treo a ae 🤣",
+    "yeu den the a, cay lam a :))",
+    "nhat nhoe v a, ko cam hung de hang a :)))",
+    "xao lon a :))), khoc dk :)))",
+    "cave tinh le phat bieu:)), ra tin hieu de :)))",
+    "SOS con dai du 🤣🤣🤢",
+    "o o o :))), cho an cut :)))",
+    "cho du san 👌🐶, ia ra mau r a :)))",
+    "ngheo k co nghi luc a:)), phan khang de :))) t win a",
+    "kkk, m chet r a :)))",
+    "m ngheo ma em 😏🤣, m them cut t ma:))",
+    "di me m ngu ma👉🤣, m cay tao ma :))",
+    "con oc cut thoi🤢🤢, con di mat chim🤪🤪",
+    "om han a 🤨, con di nha nui :)))",
+    "bede bong lo =)), cn di me may",
+    "tao tu hinh me m ma :)), tk phe vat an hai😏🤘",
+    "du don ha con :)), m sao do",
+    "sua ne, 123 sua😏",
+    "le ne, alo alo hu hu",
+    "th cam thu, m s da",
+    "m so me ha, len di me ko giet cha ma m dau ma 😏",
+    "hu :)), bat on ho",
+    "s do, m rot kia th ga🤪",
+    "t cam m choi nhen, choi t giet cha ma m ne:)))",
+    "hang xiu le kaka🤢, th dan",
+    "len me bieu, k len t tuyet chung m nhen cn thu",
+    "m thich du ko da🤨, ko rep = t win nhen",
+    "cam chay nhen, m mau",
+    "len day o o, th ngu e",
+    "s a len day me sut m chet, m khoc a 👉🤣",
+    "sua lien tuc o🤣🤣, cau cuu lu du a",
+    "suc dai no xem a, dai tham v?",
+    "cham v cn culi🤣🤣👌, hoang loan a",
+    "bat on a 🤮🤮, run a",
+    "chay a, duoi a",
+    "bai chua 👉😏, sua mau🙄🙄👈",
+    "manh dan len, nhanh t cho co hoi cuu ma m ne",
+    "cam mach me, ao war ho :))",
+    "don ko, dua ne len san t chap😏👌",
+    "th cho bua m sao v, th dau buoi mat cho😢🫵🏻👈🏻",
+    "cam hoang loan, lai phai win nua a🙄🙄",
+    "sua dien len cho me?, may ngung la con di me may chet?",
+    "cay tao loi dai ha😏, nao cho cay a?🤣",
+    "sao may tham di=))), me may bi tao dit rach man trinh ma🤪",
+    "me may bi tao da vao lon=))), dit me may suong te con cac=)))",
+    "huhu nhin may nhu con cac=))), may loan luan ba gia ha=)))",
+    "me may bi tao dit ren u u=))), dit me may sang khoai qua di😛",
+    "anh go chet con di me may gio may sua ngon co st ty coi em nhin em phen da anh may chui luon ong ba may dai len mat may ne con sut vat yeu kem 😂",
+    "thang oc dai khi nghe tin cha no chet kieu: ui ui thang gia nay cuoi cung cung chet r vui vl=))",
+    "Me May Bi Tao Lay Phong Lon Chot Do Mu Lon Khi Dang Di Lam Gai O Nga 3 Tran Duy Hung🤣👈",
+    "con di cai cun, dit ba noi su gia nha m =))",
+    "con me m nghe tin m loan luan vs bo m nen lay dao cat co tu tu r kia con ngu :))",
+    "m tim cau nao sat thuong ti duoc k thang nghich tu",
+    "cn bem oi, ngau v, sua de",
+    "le de, co di, m nhai t ak?",
+    "bem ngu cam m out, seen len ak",
+    "dam rep tui cha k, coi thg suc vat dg co gang de lay lai cai danh du rach nat cua no kia",
+    "ơ ơ, lại phải win à🤣🤣🤣👈🤔",
+    "dễ vậy, thg ngu deo co trinh ma lam mau",
+    "m sua cho cho nha m coi ak, m nhay nhanh dc nhu bo khong?",
+    "bo vua nhanh lai dung chinh ta, ai nhu thg loan ngon",
+    "nhanh cai de, thg tat ngon",
+    "m co trinh ak, sat thg nhu muoi dot inox v",
+    "djt me ccho ei, ae m dau het r?",
+    "bi ae phan r ak, sao co minh m chong do v?",
+    "o kia, dung cay a nha",
+    "co gang ti con cho dot 🤣🤣🤣👈",
+    "cho ngu sua de, log acc à?",
+    "m dua ae m ak, 1-1 voi t kh cn cho",
+    "du ngu ak, toi sang k?",
+    "thay phien à, tru noi kh do?",
+    "het pin à, thg treo ngu log ngu",
+    "sua ne e eiii, mau cai nhi",
+    "sao a e, co mau ti nhi?",
+    "le ma e, toc do di e",
+    "speed cang len, le me a",
+    "m le dc k e, tr oii",
+    "ga v m, m cu t a",
+    "sua di m, mau phat e",
+    "nghe kh v, lien tuc nao",
+    "co gang phat, = a kh m?",
+    "sao = a dc, a manh 1 ma",
+    "con thu oi, m mau nào?",
+    "clm jv tr, ga ma du",
+    "sao nx á, t keu m",
+    "co dc k, dap le cai",
+    "load cham a, manh lag a",
+    "mang nui à, dth ghe à?",
+    "sao ngu da, toi nha que",
+    "that hoc à, mau di m",
+    "mau ma e, nhanh di e",
+    "r lun, em cam a",
+    "sua lientuc ik, sao nx a?",
+    "gthich cai e, cam cu à?",
+    "m phe vay, m ngu 1 ma",
+    "co ma e, Ank du die m",
+    "bi t trap a, cay cu a",
+    "m bthg ma, cs diem nhan k?",
+    "k ai care à, m lam mau à?",
+    "dkh e nhi, tk n-g-u nay",
+    "sao do, suy à m?",
+    "bi da r à, hoa dai a",
+    "dung gi nhi, mau dj e",
+    "dai à, sua lai cái",
+    "chx som mà, lai nao?",
+    "bot à, thk bed a",
+    "m lgbt ma, hai a m",
+    "bua da, m nhay thau a",
+    "so a ma, run ray a",
+    "nham chui lai anh khong=)), lu beo bon anh dang ma 🤪",
+    "lu ngu cha Win Ma 🤣",
+    "Troi Troi Nhin No Son Roi Kia Ae 💢",
+    "Con bede son roi nong roi a cay me roi😋",
+    "Mo Coi Son Nhin Hai Ghe 👉🤣",
+    "Me De Cua May Chet Som Ma 🤪",
+    "con bede pha thai kia 👉🤣",
+    "son nhu gai me may di em 🤪🤪",
+    "cac dang giet may ma 🤣🤣",
+    "ha thang du nay ngheo khong co tien choi gai nen phai loan luan luon voi me no de giai khat con them thuong",
+    "thang cam thu loan luan some voi me ruot va ba ruot con quay clip",
+    "bo hw manh nhat mxh ma con 👉🤣",
+    "may bu du ba gia may song a 🤤🤤",
+    "bo may bi tao dit die ma 😏",
+    "bo may keu tao tha ma ☻",
+    "seen chua kia o o 🤣",
+    "con nay seen chua me roi 🤣",
+    "con bede me may cay dot tu ma 💢🤪",
+    "con ngu nung qua den ca con mom no gan u60 r no van ko tha=))",
+    "so roi a, chuan bi no chay ne ae",
+    "con ngu teu vcl, con Nguu lon len san tuong no ba sau khi bi anh Tanh hw chui=))",
+    "tinh ngo me luon, con cho ngu joke khon kho",
+    "m phe nhat mxh r, anh uoc phe 🤪🤪",
+    "con gai me may die duoi tay bon anh kia",
+    "roi xong chay me r, giai tan a",
+    "con cho du may son anh xem",
+    "tk ngu thik don cac dang a",
+    "so roi chu gi, con gi khac khong con beo 😋",
+    "me may bi bon anh chui ma",
+    "tk vo danh ko phan khang noi a",
+    "roi luon chay roi, con beo nay nhin hai",
+    "chac len code die luon qua",
+    "con ngu cac bi tao ha do van sau 1 cu sut ngoan muc den tu vi tri anh tanh hw=)))",
+    "con bede ko dam phan doi a",
+    "con bat hieu nay 👉🤣🤣",
+    "may bat hieu vay, ngu ma xao cac ne 🤣🤣",
+    "son nhu gai me may anh xem, clm con chua he 🤣",
+    "day la suy nghi cua con ngu sau khi no bi tao si nhuc trong dau no bay gio kieu: quan tu tra thu 10 nam chua muon :)))))",
+    "roi xong no chay me roi ae, ko dam phan doi a",
+    "no chay roi anh em a, con bede bi to cao giet bome ne",
+    "may bi tao dit chet ma dk em gai",
+    "con lon nay bu cu tao gioi lam ae",
+    "m son nhu ban dau ko noi nua a, cam r kia",
+    "con bede ngu nguc, can cho bon bo me roi",
+    "con bede nay hoi bi ngu nha, nao m lon v 🤣🤣",
+    "con cho ngu nguc cam vs anh a",
+    "con du xung ba bot ngu vl, ba bot ia me r",
+    "cau cuu roi a, nhin may giong may con di du 2024 ghe",
+    "r xong, moi co ti ma die roi",
+    "ae dung dame acc no nhe, no so day",
+    "con pikachu fake oi, vach lon ra anh liem di 🤪",
+    "may so tao nhu so j ma, r r ko dam r",
+    "day la suy nghi cua con Ngu sau khi no bi tao si nhuc trong dau no bay gio kieu: quan tu tra thu 10 nam chua muon :)))))",
+    "so chay r u, may bi tao hanh hung cho sap dot tu roi kia",
+    "keu con di me may qua cuu van may le di khong la tao cho may nam quan tai gao khoc tham thiet trong do lien ngay 3s ne con di phe",
+    "con phe mxh nay 👉🤣🤣, cham chap the",
+    "con mo coi nay tu van a, son nhu ban dau di o",
+    "chay me roi, roi lun so roi a",
+    "o o con bede chay kia, bo cho chay chua 😂😂",
+    "chay thoat bo a, may hoang nen chay a",
+    "con bede hoang me roi😂, cha ba ma",
+    "may con di dua kia 😏, bi cac dang dap die a",
+    "may treo roi a em 😏😏, cha ba ro ma con di phe vat",
+    "le len con di, diem thui an hoi oi:))",
+    "len xem con tai can gi khong nao, sao ma xao lon",
+    "chi co vay thoi sao, may lam duoc gi khong😤",
+    "hay chi biet phan khang🤭=))",
+    "tk cu be phan khang di😏?",
+    "con di cave luon khang phan di🥺?",
+    "bi chui nen khong phan khang a😀?",
+    "2 con bede khong phan khang duoc a😋",
+    "2 con bede so anh roi:))🙃",
+    "chay ve mach me a 2 con bede😗?",
+    "chay ve tron do cai lon me may di😍?",
+    "1 dua bu lon me😎?, 1 dua bu cu cha😎?",
+    "bat hieu cmnr 😜👈",
+    "may lam gi de anh so di:))🤣?",
+    "may co ty sat thuong nao ko😂?",
+    "con di me may an cut co di🤣?",
+    "may so anh a con cho an cut:))?",
+    "anh win cmnr clm🤣",
+    "lu cave cay cha cmnr😑",
+    "cha may toi dau la lu du phai de chung",
+    "da ngu con thik to ra minh co trinh ha cn thu ngu ey",
+    "khoc r ha thuong vay",
+    "thuong cho con thu cay anh ma khong lam duoc gi",
+    "sao cho cau cuu ma cau cuu xog sao kh ai dam do giup ht vay",
+    "song chi ban hen qua v",
+    "sao con du ma con xao lon ha cn thu ngu ey",
+    "cha may chuyen hanh lu du ma",
+    "con sua hang mau len",
+    "cam la cha may goi hon may nhu goi do",
+    "con so ho la xao lon bia chuyen ai xem",
+    "nhin con di hom qua vay?",
+    "con kiep truoc chac song phe lam nhi",
+    "qua kiep nay lam lai tu dau ma sao ngu qua v",
+    "cn thu cam cai phim tat om trong tuyet vong ha",
+    "du sao lai duoc ha cn ngoi om phim go dam ba may cai ngon xua lac xua lo",
+    "ai cuu may duoc qua nay",
+    "cau cuu le di🤣",
+    "cha hong nay gio ne🤣",
+    "me may lam con cho canh cua cho nha t ma🤣",
+    "me m bi xe can loi nao kia",
+    "ra nhat ve di",
+    "me m bi cho nha anh some ma",
+    "cha ruot m la cho ma 😜",
+    "thu ngu bi cha sut ve hanh ha me ruot kia",
+    "me m bi anh treo co ma😜",
+    "cho ngu bi cha nhet cut den die ma🤣🤣🤣",
+    "khau phan an cua me m la cut ma😜",
+    "thu ngu cay kia=}",
+    "oc cac cay anh den do trung dai sap bay ra ngoai r kia=)))",
+    "Cha Ng Quang Huy trum san nhay na bon ngu 😶‍🌫️",
+    "anh ba all san nhay ma bon ngu 🤣👈",
+    "son hang len em, sao m yeu v?",
+    "co ti nua, sao kia cham a?",
+    "hang hai len ti chu, toi sang di em eii",
+    "dien thoai hong ak, ccho phe mxh",
+    "m phe mxh ma, con bem ngu",
+    "coi con phe nhan no cay kia",
+    "thich cai cai ccho dg dien loan sua bay",
+    "m sao ds, thich nhu nao?",
+    "don dap bo de, con oc cho",
+    "djt me m, m rot la cut nka",
+    "len lai = mo coi, an dc an bo de",
+    "nham an noi t kh ma sua?, cmm thg ngu",
+    "a cho m chay a chx, ccho rot kia",
+    "a quay noti up tbg nka, het choi nka",
+    "m nhay nhanh duoc nhu a kh, thg slow cham",
+    "max speed so moi tay kia, kk treo ngu ak",
+    "moi nhu ak, m nhai t ak?",
+    "thg ngu ms nhu, nhay max speed de",
+    "thg ngu, kh bang thg de a nx",
+    "tminh w nhg con thu dien loan sua bay",
+    "moi tay ak, kh toi sang ak",
+    "luc dau sua kinh lam ma, noi tui a kh mà sua?",
+    "coi con cho ngu bung keo, off mxh de thg phe",
+    "tminh trum san nay ma, tminh dep zai cu to",
+    "lu phe co trinh hem, thg ao game",
+    "cut ve ao ff rac cua tui m di, d co trinh con len tieng",
+    "cn di ei, may thk tool free noi a kh?",
+    "may thg ngu nhat tool free ve copy ngon doi ten thanh tool mik hai vc",
+    "coi thg oc cho sua diec ca tai",
+    "win lej cho a, tool ghe ma doi so sanh ak",
+    "thay phieen len cao phim ak, ccho dot ei",
+    "treo noi tui a kh, thk ngu nhay tay",
+    "cham nhu rua v em, m ddi copy ngon cua a ak?",
+    "dg cau cuu bb giup suc ak, 1 mih a can lu ngu cm ne",
+    "nhao vo ma hup, a la chu m la cho",
+    "chu noi ph nghe, sua di eiu",
+    "1, 2, 3, deo sua bo duoi ra khoi nha",
+    "dem tu 1 den 10 di em, a se win trong 10s",
+    "toxic care a di, lu ngu k trinh",
+    "ngon thi nhat nhu dai t, con di bu cac t",
+    "thg ngu bi a cat chim, het dai r cay",
+    "ccho phan chu ak, cay ak",
+    "ot tui cha k, slow v kia",
+    "max speed de, phan khang het minh de",
+    "cau cuu that bai cam nka, ae m dau r?",
+    "kh ai giup m ak, bi bame thu may ak?",
+    "thg ngu ei, m tron r ak?",
+    "djt me m thg cam thu, sua le cho cha nghe",
+    "son nhu luc dau cho t, cmm a buc nka",
+    "ba me gank r ak, dang vui ma",
+    "mat hung ghe, djt con me m va cai k?",
+    "ccho nham an lai t khong, cmm thg si gai",
+    "con cho ngu kkkkkkk, lu ngu gap tui a la sit down kakakakakkakakakakakkakakakakak",
+    "dung sua bay nha, m phe lam r do",
+    "oc cho vua, can ngon r ak",
+    "m con ngon khac k, tung skill cua m ra de",
+    "a xem m ba co nao, hay lai chi dc cai mom?",
+    "thg ngu kh trinh, tui a xin win san nay",
+    "noti trong kho anh nha e, tminh dep trai cuti ba ro",
+    "lu ngu hoc lom kia, cha cam cay dinh ba choc vo lon con me tui m ma",
+    "cay r ak, sua loan ak",
+    "lu ga mo oc dog, phe nhan nhu cac",
+    "can a day lai cach doi dap k em?",
+    "m co danh k ma sua, trinh thi deo co con an hoi ccjv",
+    "thg moi nhu, cay tui a ak🤣🤣🤣👈🤔",
+    "heo wuay à, tuong hot war chu",
+    "thg phe, ga co trinh kh",
+    "du me lu ngu, coi me thg ngu bi t dit kia",
+    "ai xem me thg ngu nay bi t loan luan ib",
+    "noti me thg ngu bi a choc chim dai 20m vao lo lon khien me no ph van xin",
+    "thg ngu rot noti 1000000000p trog kho anh",
+    "thg mo coi, ao du mxh",
+    "ngao ff chuyen sang war, thg ngu co ti sat thg nao ham",
+    "cn me m lam di kia, thg cha m di cho cam chim",
+    "duoc a book cho me m di dit vs a",
+    "r a bo cho dong tien ve nuoi an hoc",
+    "clm kk, gia dinh bat hanh",
+    "co thg con mo coi, ao du mxh",
+    "len mang si gai bi a cha dap, cmm cn di ei",
+    "kem coi v, m kem vl lun ay",
+    "sao m ga vay, thg an hai ei🤔🤔🤔",
+    "m bia ak, thg sida",
+    "moi tay r ak lgbt, ngu ak",
+    "m cam ak, sua le",
+    "clm kk, nhanh de",
+    "cmm, oc ak",
+    "ngu v, phan khang de thg oc",
+    "a nhay nhanh qua m k kip ak",
+    "tool ghe lam dc gi tui a kh🤣🤣🤣👈",
+    "ccho a nhay tay keu a tool kia, hai vcl🤣👈",
+    "duoi r ak ccho, m bia ngu ak",
+    "thg oc ei, co gang ti e",
+    "can kiet sinh ly ak, son le de",
+    "ơ ơ :)))), lai victory lu ngu nay ak",
+    "cam m an hoi, ccho m sao ay?",
+    "dam man vs a k, ga ma bia ak?",
+    "thg oc, m phe ak",
+    "on kh em, hoang loan ak?",
+    "ei, chay ak, alo alo ?",
+    "phe vat cua nhan loai ak, thg dot duoi r ak",
+    "tac tho r kia, victory de v",
+    "ngu du kia, son le e",
+    "cn di me m, bi a si nhuc chui vao lo dit bo r ak",
+    "cay kia, chay nc dai cho",
+    "kkkkk, tool ghe",
+    "bot ghe ma doi, s do",
+    "bi a noi chung tim den run ak, hoang loan kia",
+    "bien minh hay j, cn di du war kk🤣👈",
+    "tool = loser nka e, man cai de",
+    "thg oc, dien thoai deu ak?",
+    "sao v, m can ngon ak?",
+    "o kia, thg dot nat",
+    "m bia ak, dot tu cmnr ma",
+    "thg ao du, hw 2024 ak",
+    "do danh k em, clm loan phim ak",
+    "hoang loan khi gap t ak, lgbt phan khang kich liet de🤣👈",
+    "ao du dung keu a tool nha, clm a ba vcl",
+    "thg suc vat kk, phe ro kia",
+    "choi ha, ot cha ro ma thg culi",
+    "son de, le de ccho",
+    "kem coi ak, ot cha dot tu die r ak",
+    "day son nhu ban dau cho t, ban dau m venh lam ma",
+    "tin a sut do co hong m k, ccho du war",
+    "thg rach ei, lo tool kia e",
+    "choi ak, bien minh ccjv",
+    "ro kia m, sua de",
+    "keng cai nx, log ngu ak",
+    "chay nc dai bo xit r ak, thg phe pham",
+    "kkk coi a dai vo mat m ne, cay k?",
+    "ccho ot cha k, kkk ro ma",
+    "co choi dc k, cayy ro kia :)))))))",
+    "m an hoi ak, dung kick a nha",
+    "thg ccho noti rac ak, m rot 999p kia ccho",
+    "choi ha, y kien ib a cai",
+    "fb: https://www.facebook.com/profile.php?id=61559880821636",
+    "y kien gi ib a trl, cmm a ba vl",
+    "m oc mak, sua bay gi ay?",
+    "toxic a de, ot ak",
+    "kkk bai ak, cay a ro ma xao l",
+    "dung kh em, thg culi🤣🤣🤣",
+    "ơ ơ, len tieng de",
+    "chay a r ak, cmm thg nguuuuu",
+    "sua le cho cha, cay kia",
+    "ot ro ma, nhai di nhai lai may cai ngon rac k thay chan ak",
+    "thg nao toan cut, kiet tinh r ak",
+    "phut ht ki nang cua m ra de, ccho ei",
+    "m cay ma, oc dog ha🤣👈",
+    "nhay ngu v, co ti sat thuong nao k?",
+    "a nhanh vcl, 1s a go dc 1d",
+    "m nhanh dc nhu a kj, thg du war",
+    "cay ak, cam ak, sua le",
+    "sao kia, le em, speed ti",
+    "kem ak, ơ kìa, nhanh v",
+    "ba vl lun, m bat kip toc do a k?",
+    "ccho ga, dang cap goi ten a ma",
+    "m co cho dung tren mxh nay ak?",
+    "cut ve cai o rac cua m de ccho",
+    "cay cha dot tu chet nam tai cho",
+    "choi ak ccho, phe nhu cac v e",
+    "bi a hanh den tat nguyen ak",
+    "tay m dau, moi tay r ak?",
+    "buon ngu ak, day mua nx de",
+    "tat nang ak, toi sang ma m",
+    "bat bot len treo voi a nhay tay ne",
+    "ae m dong ma phe v, thay phien ak",
+    "lu ngu rot alll kia, choi o",
+    "lai win ak, lu phe ngu ma",
+    "hot hoang ak, cam ak, sua le",
+    "mau e, meu ak, nhanh ti dk?",
+    "so mom ak, tru noi k?",
+    "con mien lai ei, m s kia",
+    "chay tui a ak, ia ra quan r ak",
+    "kkk, bat luc r ak",
+    "kho tho ak, cn di m du ma",
+    "hang de, ccho ngu",
+    "sua le cho a, m cam ak",
+    "xem len ak, cay ak",
+    "ot ro kia, leu leu",
+    "dc nhu a k, don dap bo de",
+    "ccho gay ak, keu ae m don cha de",
+    "du trinh k lu du, ngu ma xao",
+    "choi ak, thg oc dog",
+    "con nao heo, mo coi ae ak",
+    "ae m dau, kg dam help ak?",
+    "kkk clm ba vc, nhanh ti e",
+    "m cham v, slow hon rua bo",
+    "max speed de ccho, coi a max speed ne",
+    "cdmm thg mien, sua le",
+    "cay ak, tat ak, meu ak",
+    "nhanh de, mau k?",
+    "ccho gay, lgbt ak",
+    "hap hoi ak, moi tay ak?",
+    "m slow ma, nhanh de",
+    "meu r ak, ngu v",
+    "so cha r dk, sao m cam do?",
+    "len tieng di e, ga j?",
+    "m con gi khac kh, hoc lom ak?",
+    "co ti nua e, sao meu kia?",
+    "t da cho m meu dau, va cai k cn cho dot",
+    "tu bo ak, ot cha m ro lun kia",
+    "choi ak, m nghi m lam t cay ak?",
+    "co dau, t dang hanh m ma",
+    "m bia ak, choi ak",
+    "hang de, ms dc 5p ma",
+    "rot ak, m ga ma",
+    "khoc ak, on kh em?",
+    "kg on ak, m cau cuu ak?",
+    "co ai cuu dc m k, thg dai teo?",
+    "thg ngu co trinh k, cay t ak?",
+    "leu leu, m nghi a so m ak?",
+    "co dau, cn cho dot cay t r ma",
+    "choi ha, keng ti kh?",
+    "keo tien kh em, thg phe vat tbg",
+    "oc cho ha, ot cha r",
+    "choi =mo coi, m cam ak?",
+    "met r ak, son hang le cho t",
+    "ms do ma rot, thg treo ngu",
+    "bot ghe ak, tay vs a de",
+    "o kia o kia, dung run khi dung trc mat a",
+    "con dog gia ngu ak, thg gia girl ei",
+    "bat on ak, kakaka",
+    "sao do, cay lam r ak?",
+    "ai cho m nhai t, phen vc",
+    "kem v, xin loi a de",
+    "ga ma thich sua, cn cho dot oc bo",
+    "so ia me ra quan kia, m cay à?",
+    "lai cai de, kkk",
+    "choi lam s dc, m cay ro ma",
+    "s do cn di, thg oc bo mom mess ak?",
+    "toi thg ng u vay kk, m tit r ak?",
+    "son le de, tag clone vao nhay voi bo de",
+    "k co noi cai clone ak, m ngheo v",
+    "giau dc nhu t k ds, thg oc dog",
+    "haha, kem nhu 1 cn cho🤣👈",
+    "keng cho bo coi phat de, coi thg ngu run kia",
+    "a noi trung tim den m, run nhu 1 con kiki so chu",
+    "kkak coi no kia ae, hap hoi me r",
+    "die cmnr ak m, cayyyyyyyy-))))",
+    "con dog len day e bieu ne, cmm thg oc",
+    "sua chill cai thg e, m so r ak?",
+    "ơ, slow ak ccho",
+    "max speed cho a coi, lu du gap cha tminh so r ak",
+    "thg oc dog treo bot ghe, dis cái k em?",
+    "minh a can all lu ngu cm ne, show man de",
+    "hay treo kh dam show, kkk treo ro kia",
+    "dam show k em, m cay a ro ma choi ha?",
+    "keo tien de ku, bot ghe lm dc j a kh?",
+    "a ba qua ma, lu ngu gap t la sit down",
+    "=))), ai cho m ngung v con di?",
+    "son nhu luc m don dap t de, sao v?",
+    "cam r ak, so r ak?",
+    "thg du, kkk, cayyyyyy t kia",
+    "ro mà, m co trinh kh?",
+    "thg ngu nguc, thk an cut",
+    "thk uong nc dai bo, cay t kia",
+    "leu leu cn cho, man voi t di",
+    "kg dam ak, keo cai k?",
+    "thua off mxh 1 thang, dam kg e?",
+    "hay run r, kg dung mxh kg chiu dc ak?",
+    "non nhu cho kkaka, chill cái k",
+    "ớt kìa, mếu à?",
+    "cố gáng tí e, nhây chill chill cg win",
+    "thg ngu này phế vật v, nhanh nhanh",
+    "cmm, chạy = má m die",
+    "có dám màn với a k, thk này tật ngôn à ae?",
+    "sao nó phế z, đủ tầm ảnh hưởng k?",
+    "con di du ei, m nhây nhanh dc như t kh?",
+    "vừa nhanh vừa đúng chính tả, coi lại m",
+    "loạn phím cmnr, ôm cái phím tay run kh dám nhây",
+    "gõ nhây a cân nè boa, màn cái đê",
+    "đọ treo vs a kh, tay đê",
+    "đừng treo nka, a đ sợ đâu",
+    "thg ngâu ei, m oc bo ak?",
+    "sồn lẹ cho t, thg nguuuuu đú 2024",
+    "bi a dep loan, vnguyen bá sàn này mà",
+    "tminh bá sàn này mà, m deo co ae m cay à?",
+    "hơ hơ, cay cú lắm r ds🤣🤣👈",
+    "m kh dám tay vs anh à, thg oc kh lai di ga treo nhay",
+    "phế rõ mà kk🤣👈, bố bá vcl",
+    "thg ngu phế, m còn chối à?",
+    "dit me m thang phe pham, deo ăn đc bố cay à",
+    "🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶🌶",
+    "thấy quả ớt k, m ớt tụi t rõ mà",
+    "noti thg ngâu rớt r lên lại ớt tụi a 5 tỉ phút",
+    "m loạn phím à em zai, mãi k dc 1 chữ z",
+    "tay què à, bọn bố m bá vcl",
+    "all bọn ngâu này ph làm no le tinh dục cho con chó nhà t mà kk",
+    "a nói chuẩn quá mà dk bọn ngâu, hoảng loạn kìa e ei",
+    "m cay à, cht me m r",
+    "ae m đâu, t cho m cầu cứu mà",
+    "kg nhờ dc ai giúp à, hay phế quá nó dell giúp?",
+    "m có gì để t sợ, có cái mail rác à?",
+    "nổi 1thang kg em, mail rác chx nổi 1 tuần đòi nhây vs anh",
+    "clm gà mà, sua lien tuc de",
+    "m co frv dc nhu tui a kh, con dix du?",
+    "moi nhu 2024 a boa, nhin a cam khau ak47 aim vo lon me m ne",
+    "me m ren ớ ớ lun, noti dit me thg ngu nay 5000p",
+    "coi ib, ccho chac cay t lam",
+    "thk vo hoc ei, coi lon me thk ngu nay ib ae",
+    "m so a ha, tminh dtr cute ba ro",
+    "lu ngu nay co ti sat thuong nao k, hay chi dc cai boc phet?",
+    "ghen tj vi kh nhanh dc nhu a ak, kkk thg ngau",
+    "phe v, sua lej de",
+    "kg dam ak, mau e",
+    "m nhanh de, max spped de",
+    "can ngon ak, thg du🌶🌶🌶👈",
+    "nhanh k, mau e",
+    "nguu ak, meu r kia",
+    "alo alo, chay ak?",
+    "son nhu ban dau cho t, cmm thk oc",
+    "sua de, ot cha ak",
+    "ro lun kia kk, a co noti m rot ne",
+    "cam choi, cmm thk mo coi",
+    "an hoi aakp, di me m thg lgbt",
+    "phan khang de, nhanh de ccho dot",
+    "m kem coi ak, lgbt moi tay ak?",
+    "lgbt ei, 3d ao ff kia",
+    "a cam cay m1887 suc nat so m ne",
+    "cha tminh toi day, lu du oii",
+    "co ti, le dei",
+    "ga ak, cam ak",
+    "cay r, meu kia",
+    "sua le cho cha, son deee",
+    "ccho ngu, nhap acc cha de",
+    "xha bat tu cmnr, nhanh vcl luon kia",
+    "1s 1c, lu nguu 10s kh noi 1c",
+    "con choi ak, mo coi kia",
+    "leu leu, cay cha r",
+    "hoang loan gia doan cuoi r, lai win ak",
+    "victory cmnr kia, alo alo?",
+    "treo chill chill cx win ak????-))",
+    "ez vcl, thg cac giet cha mang me ei",
+    "loser de, m kh lai tui a dau ccho dot",
+    "bai kia, khoc r",
+    "oc cho z, a go max speed vcl",
+    "bon ngu tay tat ak, slow v",
+    "keng cai k, ahahahha",
+    "ot kia, o o",
+    "sua tiep a xem, dg chill ma",
+    "s do, alo",
+    "m cay t ma, sao v?",
+    "hang hai len em, run a roi a",
+    "dung so a chu, cay a m ak?",
+    "cn di ngu an cut, con oc cho kk",
+    "m run a ro ma, dit me sao e cay",
+    "le len, cham v cn di ngu",
+    "met chx em, con ngau",
+    "con cho bua le len em, s em cham chap v",
+    "duoi r ak, m co trinh k?",
+    "cn di ngu, m cay sua loan xa kia e",
+    "chay dau cho khoi a, a cam m run nghe chx",
+    "toat mo hoi vi so a r ak, sao ds cn di ngu?",
+    "s trinh m non v, le len e",
+    "go nhanh e, bat luc chx em?",
+    "meu r ak, sao meu nhanh v e?",
+    "a cam m chay, cn oc cho cay a ak",
+    "a ba nhay ma kk, so chay ve pho tia r ak",
+    "sao ds e, bat luc vi kiet suc a",
+    "sleep len e, lien tuc de",
+    "duoi ak m, sua de",
+    "sao ay, m lgbt ma?",
+    "cdjt mm, son dc kg ay?",
+    "oc bo ak, thk nao toan cut ei",
+    "thk dot, m hot nhay ma",
+    "speed a coi m, oc bia ak?",
+    "dot nat v thk culi, noi k?",
+    "co len e, speed ma m",
+    "o kia cham ak, kem v m",
+    "yeu sinh ly ak, cmm cham ak",
+    "m nguu ak, thk ngau speed len em",
+    "a cho m ngung chx, cao phim di e",
+    "hoang loan kia, ot tui cha k?",
+    "tag ng don dap cha cai, thk du mxh ei",
+    "s ay, kem coi ak?",
+    "vuive ma m, le len",
+    "thk bia trau, ngu dot ak",
+    "cay ak, cmm",
+    "tminh trum san nay ma, a ba vcl",
+    "o o thk mo coi, bi bb bo roi het r ak",
+    "k ai giup e ak, phe v kiki",
+    "dog oi, mic mic🤣🤣🤣👈",
+    "nhuc v boa, k tru noi 5p nx",
+    "phe pham thi cut nha, son le",
+    "thk dot, oc cak",
+    "meu ak, nhanh k?",
+    "bia ak, ccho dot",
+    "m cay, speed e",
+    "oc trau, ot cha",
+    "cn di, son le",
+    "m phe ma, nhanh ko?",
+    "nhay de, 2c 6d win de",
+    "o o lai win, speed vcl",
+    "nhay voi bo ko=)), e co di=))",
+    "nhanh k em, cham chap à=)?",
+    "bo uoc loser=), bo huy go max speed",
+    "hw dzi dap dau me m ma, e con mo coi du don",
+    "em so anh ha=), me em dot tu ma=)?",
+    "em some duoc ko=), me m chet troi a=)?",
+    "ai treo em=), anh huy uoc treo",
+    "m bede xao lon à, em cay tui lv max",
+    "man voi bo ko=), hot bang a ko=)?",
+    "a huy hot man max speed ma =))",
+    "so tao à, sao so tao kìa?",
+    "cay lam phai kh, ot roi kìa em",
+    "may con choi à, lam tí de",
+    "moi do da met r kìa, sao ga mà son v?",
+    "son nhu luc dau cho tao, sao à?",
+    "ai cho m nhai, cay lam r",
+    "tu bo di em, may nghi may lam t cay dc à?",
+    "co dau, tao dang hanh m mà",
+    "bia à, cay :)))))",
+    "co eiii, hang tiep di",
+    "toi sang k em, ko toi sang à?",
+    "chan v, m ga vay :))",
+    "sao ngu day con:)), coi tui no don ngu kìa",
+    "sao may ngu day:))?, lai win à",
+    "lai win r, lu cak cay tao lam🤣🤣",
+    "co len de, sao moi nhieu do da duoi r à:))?",
+    "yeu den the à, sao kìa",
+    "khoc kìa, cau cuu le ei",
+    "ai cuu dc m à :)), tao bá mà",
+    "sao m ga the, hang le cho tao",
+    "con cho eiii🤣, on k em?",
+    "kh on r à, xin tha eii",
+    "me may ngu à, bu cak cha m k em?",
+    "thg gia gai :)), coi no ngu kìa ae",
+    "con cho nay gia ngu à, m on k?",
+    "mo coi kìa, sao v so r à?",
+    "co gang tí em, cay cu lam r",
+    "day day bat dau, chay nuoc dai bo r à em?",
+    "sao kìa dung run, may run à:))?",
+    "thg dai lo, cay me m lam",
+    "lgbt xuat tran ae eii, thg cak giet cha mang me",
+    "o kìaaa, sao lai chay vay😏?",
+    "hang hai de, chay à 🤣🤣",
+    "ton à, kkkk",
+    "may dot à, cak ngu",
+    "chay de, chat hang len",
+    "co len, mo coi cay",
+    "cay à, cn cho ngu",
+    "oc cak kìa, di du:))",
+    "du kìa, cun v",
+    "r x, hhhhh",
+    "kkakak, sao du?",
+    "cak con, ngu kìa",
+    "chat manh de, hang ee",
+    "o o o, sua chay de",
+    "sua manh eei, may oc à con",
+    "tao cho m chay à, con di ngu sua?",
+    "may chay à con di lon, con gai me may chet kìa",
+    "bat qua tang con cho chay bo nè",
+    "roi lun no mec me à, Zz xuat tran eiii",
+    "Zz bá mà o, bia kìa ae",
+    "may bia nhu con gai me may vay",
+    "roi luon con bede so roi, roi roi no phen kìa",
+    "may so roi ha, quoc thien win san nay mà",
+    "kkk con bede bi j roi kìa, troi má oi no so bo à",
+    "son mieng di em ?, so lam pk",
+    "may lam j dc bo do, con bede cay dai kieu :))",
+    "con bo may bi tao du tet lon mà",
+    "con dau dat nay, nhin no son hai vl ae",
+    "may bede xuat tran à em, con gai me may cau xin tao kìa",
+    ":)), con bede son kìa",
+    "so j do, may bia anh so may à?",
+    "con cho bia vay, bia qua ko tot dau",
+    "bo dzi xuat tran cmnr, nhin con bede son kìa",
+    "so r ha, :))",
+    "no so to kìa, son gai me may de",
+    "bo bá mà, o con bede may cay me roi :))",
+    "may k co cau nao khac nua à",
+    "con bede bot son me may de, cay j ó",
+    "bia me j ghe vay, con bede may lam ko lai anh à",
+    "lam ko lai nen moi bia nè",
+    "son nhu cach may chich ghe m do em",
+    "=)), roi lun no tuc kìa",
+    "may lo dai v, con gai me may die r kìa",
+    "son de, o o con bede",
+    "hang me may de, con bede an hiep bo à",
+    "con cay kìa, cay boài me r",
+    "noi may á em, :))",
+    "may so tao mà, may them con cu bo mà",
+    "ô ô may tuc tĩu vay =), quéo cak roi à",
+    "m so kìa, ê ê tk ngu",
+    ":)), con beo m so kìa",
+    "m ngu that, rén à",
+    "no rén tao that r, may so tao òi",
+    "m ngu kiàaa, con cho sua de",
+    "may ngu vãi, :))",
+    "con di me may, me may die r à",
+    "má oi no son kìa, con di me may die kìa",
+    "me oi, m so kiàaa",
+    "con sugar daddy :)), o o son kìa :))",
+    "sua me m de con bede, m son qua da",
+    "hí hí, má may =))",
+    "nhin no nch joke vl, m beo vãi",
+    "con cho beo v, m beo v",
+    "con dien eiii, con gai me may kìa",
+    ":)), con culi son do",
+    "Dzi win mà, o o bede",
+    "sao may beo vay em, o o",
+    "con me may, con di me may",
+    "gai me may die kìa, me m",
+    "ê ê con cho, di me may",
+    "sua de, me m die kìa",
+    "bo win mà, troi troi",
+    "anh win mà, may dám tranh vs anh à",
+    "con dien boài, sua êyy",
+    "m die kìa, má me m",
+    ":)), con die bam",
+    "ua m so à, m so anh mà",
+    "con bede so r kìa, j do",
+    "gai me m, ô ô",
+    "cuoi me may à, m so kìa",
+    "con dien, con cho",
+    "gai má m nè, son kìa o",
+    "bo huy dang san war mà, bo bá mà",
+    "m dien mà, m die kìa",
+    "may so kiàa, con tat rach chan à",
+    "son nhu cach m die di em, me m",
+    "m lbgt r à, sao j?",
+    "may cam à, may cam me roi",
+    "con cho cay anh, con me may",
+    "son v em, die me m r à",
+    "con cho, chet kiàa",
+    "kìa kìa, sao son do?",
+    "chet kìa, cdm tk nao bo",
+    "cho oi, sua de",
+    "m cay t à em, con cho so chay kida",
+    "hang êiiii, do con ngu",
+    "con bede seen lén à, a cho m chay chx?",
+    "m so bo mà, r r no so r",
+    "may cay bo kìa, kkk",
+    "m so bo mà, cayyy",
+    "con cho ngon kem v, m ngu nguc mà",
+    "con bede cay boài roi kìa",
+    "con cho xuat tran êyyy, Zz win à",
+    "ô Zz win me r, m beo m tu ti mà",
+    "m bi bon t da mà, sao m so v?",
+    "dung so mà, so là kem coi lam day",
+    "sao m phen vay, m phen ro mà",
+    "ô con cho cái nay :)), con beo so à?",
+    "bo cam m so nha, t cho m so chx?",
+    "m ao à, con cho ao win kìa",
+    "m beo vcl, ren kinh vl",
+    "bai bo à, m bai bo me kìa",
+    "con cho bede, son de em",
+    "con cho cay bem, r xong chay r kìa",
+    "may ngu vãi cak, con cho êyyy",
+    "roi xong no cay bem òi, me m die tham kìa",
+    "con cho ngu vl, r xong no die r",
+    "con me may ngu vãi, r xong chay r kìa",
+    "con bede son de, may chay à?",
+    ":)), hmm",
+    "no gan het ngon roi à, con meo hoang het ngon kìa",
+    "con cho cay boài, con bem cay nay",
+    "roi xog no len xe chay bem mang roi",
+    "con bot ngu nay, may ngu va than kinh vãi :))",
+    "may son de em, con cho cuc nhoc v",
+    "=)), con giet me mang cha nay",
+    "ko lmj dc à, hhh:))",
+    "con bem so quéo cak roi, may so bo nhu ma mà",
+    "con bede xung dang à, hot ia chay me roi",
+    "con bem :)), may dinh giet tg à?",
+    "con cho ngu hieu sai nghia kìa, tg là thoi gian mà",
+    "ô con cho ngu hieu sai quê :)), cho nay quê v",
+    "r r no can kìa, bo bá vl",
+    "m so bo nhu so do mà, roi xong no chay roi",
+    "con bem cay à, bo cho cay chua?",
+    "bo cam may cay mà, con lon dot nat nay",
+    "me m beo vl, giam mo de",
+    "con di nha ngheo, nhin m son tru vs bot mat cuoi vl :))",
+    "con cho m phen v, m ngheo mà em",
+    "m chay me roi à, bo chua cho chay mà",
+    "me oi no chay kìa, ngu v",
+    "son ê, chui bo de",
+    "may nhát v em, bo m bi chui k khang cu bao ve à?",
+    "tk hen, bo giet ca nha m mà",
+    "con cho tuc v, bot j kìa?",
+    "bia à, con cho dot ngu bia kieu :))",
+    "nhin m phen vl, m dot nat vãi",
+    "m ko = 1 goc tao mà, m so bo mun die mà",
+    "m di dau thai de con cho êyyy, me m die bem r kìa",
+    "may de cau cuu de, goi ng chui bo de",
+    "m so tao mà, con cho bem",
+    "bo cam m so tao mà, sao m so tao vay?",
+    "no so tao à, me m die bam kìa",
+    "roi xong, no die r",
+    "con cho ngon phen, m ngon ban vl",
+    "m phen mà, sua me m de",
+    "con cho dot êyyy, m chit me m r",
+    "son ào me m de, con bem",
+    "m so bo muon die mà, roi xong no so tao kìa",
+    "bem êyyy, m du mà",
+    "du mà xao kìa, xao lon qua z",
+    "chui bo êyyy, tk lbgt êyy",
+    "m dau r, m dau hàng à?",
+    "kk clm no dau hàng me roi kìa",
+    "sao m dau hàng vay, bo cho dau hàng chx?",
+    "con du nay, m dau hàng lmj?",
+    "bo cho à, bo chx dut cak vo lon bo may mà",
+    "chx j da dau hàng roi, tk nay dau óc lop 1 mà",
+    "cac con ban nay :)), chui bo de",
+    "lu lon cam lang kìa, m so roi à?",
+    "bt m so mà, tao lap lai cho vui thoi :))",
+    "chu may ga vãi lon, nhu tk du",
+    "m con bede nx chu, con bede cay boài",
+    ":)), ko ai chui bo nx het vay?",
+    "so à, lu cmay treo r à?",
+    "duoi nen treo à, may treo me roi",
+    "=)), phen ghe troi a",
+    "s m phen v, phen vãi lon",
+    "con bede ngu nay, may so roi à?",
+    "bo win ro mà, may so bo nhu so cho mà",
+    "ren ri duoi than bo à, con bo may ngon day",
+    "sua eiii, hang eiiii",
+    "cac con cho êyy, may so tao òi",
+    "tk ban hen nay, son gai me may di",
+    "hmm, so à?",
+    "con bede so r kìa, o o so à?",
+    "dung vl, may so tao r kìa",
+    "hmm tk bem oi, sao do?",
+    "hang nhu luc m chui t di, haizzz",
+    "con cho bai, mo coi mà",
+    "Zz win me r, tk bem oi",
+    "sao em cay chi da, ko dc cay nè",
+    "roi luon m gian anh m ak=), bo bá qua nen m gian dk",
+    "cay bo cmnr, son de con cho êyy",
+    "m die lang mà, son nhu con gai me m anh xem de",
+    "con quy dau dinh êyy, ang manh de",
+    "hang hai len, anh win ro bon may mà=)",
+    "lu mo coi êy gao manh len, son me m de",
+    "sua de, con cho",
+    "ang manh len, di me may",
+    "may cam diếc à, ê con cho di phen",
+    "con gai má may, m bi tat à?",
+    "con diem, sua cho bo",
+    "con me may, sua cho bo de",
+    "con cho êyy, con cho cái êyy",
+    "cay anh à, sao o?",
+    "doi lun, so r",
+    "con bede bt so r, sua me m de",
+    "ang cho bo êyy, gai me may die mà",
+    "con cho êyy, may cam à?",
+    "son nhu ban dau di bé êy, kìa kìa no so t kìa",
+    "no so tao mà ae, bo may ra",
+    "m ngu vl, con di phen",
+    "sua de, m ang me m de cho",
+    "m cam à, bo cho cam chx?",
+    "ang vs bo de, con cho oi",
+    "sao v, may so bo à?",
+    "con di, me m die tham mà",
+    "m ko noi j nx à, toi mot ko em?",
+    "m phen vl, ang me m de",
+    "sua de, m so tao m",
+    "con cho ngu, con gai me m",
+    "m bi cam mà, sao ang lai r?",
+    "m die bam mà, o kìa",
+    "con di oi, sao m phen v?",
+    "r lun, no so mik r",
+    "k dám lmj nx à, s m phen v?",
+    "o con cho, cam diếc à?",
+    "m bi di tat à em, con di oi",
+    "s m phen v, m sua de",
+    "cam r à, m bi diếc mà",
+    "sua manh de, con me may",
+    "m ngu mà, Zz bá mà",
+    "m can dc Zz à con ngu, m ao à em?",
+    "r xong no ao r, cay qua nen ao",
+    "con cho 10 nam nx ăn dc anh k, con cho ren di",
+    "má may, con bede",
+    "di me may, sua de",
+    "con gai me may, m cam me r",
+    "kkk, sua de",
+    "m sua manh tí, con di me may",
+    "con cho oi, con cho o sua le di",
+    "con me may bede à, kkk",
+    "con cho êyy, sua de",
+    "me may, cam me m de",
+    "con bde, sua manh tí",
+    "sua le di tr, m ngu mà",
+    "sua manh de, con di me may",
+    "ang to len, con cho êyyy",
+    "di má màyy, sua manh de",
+    "con di me may die kìa, r r xong lun",
+    "di má may, con cho oi",
+    "con di má may cam à, r xong no son kìa",
+    "o o con cho:)), me may",
+    "cam diếc cmnr, con cho êyyy",
+    "sua le de, con gai má m",
+    "o o sua di, cam à?",
+    "sua me de, di má may cam à?",
+    "r xong chay à, con di oi",
+    "m ngu mà em, con cho",
+    "con di oi, r lun m cam à?",
+    "con bede tat cam mom r à, m so bo mà",
+    "tr oi sao day, con di má may",
+    "con di oi, con cho ngu vl",
+    "con cho ngu êyyy, con gai me may",
+    "sua dien de, r xong no chay r",
+    "m so hai bo à, so bo kìa",
+    "r r, chay r à?",
+    "cho oi, sua de",
+    "manh me len, Zz win à",
+    "cha win me roi, con bede sao cuong che dc khoi",
+    "ang de, manh len",
+    "con di oi, bo bá mà",
+    "son de, gai me may cam à?",
+    "r xong con bede, me may bi a du ma akakakakal =()",
+    ]
+def handle_nhayidea():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    try:
+        ck = handle_input("Nhập Cookie Facebook", M)
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = handle_input("Nhập ID Box", C)
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+        
+        while True:
+            delay = handle_input("Nhập thời gian delay (giây)", B)
+            try:
+                delay = float(delay)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{G}Đang nhây idea...", G)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, messages_idea, delay)
+        else:
+            print_status("Không thể lấy user_id hoặc fb_dtsg từ cookie!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")    
+
+messages_treoso = [
+    "M nhìn cha dzi lên sớ để chà đạp m nè=))))",
+    "Đĩ thì cx có 3 7 loại đĩ như m thì đĩ j z t Địt lất phất như mưa rơi, địt tơi bởi như bom đạn Địt lãng mạn như Romeo và Juliet Địt khoét cái lỗ sâu, địt khắp cái lỗ bướm Địt đứng tim phổi, địt cặp mắt nai Mà địt chai lỗ đít, địt khít cái lỗ lồn Con đĩ mẹ mày, mà tao địt con đĩ mẹ mày Như gà mái mổ giun, như chó càn cắn dậu Thằng cậu mày hiếp dâm, tao bật cái cánh cửa Cho con mẹ mày nằm ngửa, bửa nát tử cung Khai thông buồng trứng, hứng full tinh trùng Địt bồi hồi cảm xúc, địt như bánh đúc ra lò Địt như mấy con phò bên hồ Hoàn Kiếm Địt như mấy con điếm bên chợ Đồng Xuân Địt đằng chân mà lên đằng đầut",
+    "Địt lất phất như mưa rơi, địt tơi bởi như bom đạn Địt lãng mạn như Romeo và Juliet",
+    "Địt khoét cái lỗ sâu, địt khắp cái lỗ bướm Địt đứng tim phổi, địt cặp mắt nai",
+    "Mà địt chai lỗ đít, địt khít cái lỗ lồn Con đĩ mẹ mày, mà tao địt con đĩ mẹ mày Như gà mái mổ giun, như chó càn cắn dậu Thằng cậu mày hiếp dâm, tao bật cái cánh cửa Cho con mẹ mày nằm ngửa, bửa nát tử cung Khai thông buồng trứng, hứng full tinh trùng Địt bồi hồi cảm xúc, địt như bánh đúc ra lò Địt như mấy con phò bên hồ Hoàn Kiếm Địt như mấy con điếm bên chợ Đồng Xuân Địt đằng chân mà lên đằng đầu t Địt lất phất như mưa rơi, địt tơi bởi như bom đạn Địt lãng mạn như Romeo và Juliet",
+    "Địt khoét cái lỗ sâu, địt khắp cái lỗ bướm Địt đứng tim phổi, địt cặp mắt nai Con đĩ mẹ mày, Như gà mái mổ giun, như chó càn cắn dậu",
+    "Địt mẹ nhà mày phò rồi mà dám vỗ ngực xưng oai cứ tưởng mình là thiên nga à em, anh lại vả vào lồn con hãm cặc tai ương chướng nghiệp óc đầy máu bướm của mày , con âm binh thú rừng đụ mẹ mày cắn ai vậy đĩ, súc vật vẫn mãi là súc vật thôi con ranh:)) cần tao lấy xô nước đái dội vào đầu mày không gái mày còn thích ở đấy cà nhay cà chớn em bung đôi ba cái ngôn xàm lồn ba hoa hay sao kì này để anh đẹp đục lồn mày sâu 10 đáy biển địt cụ em có cần anh đây phải kéo lồn e toè hoa, bung chỉ dưới sàn nhà không, war mxh nhảm lồn đi xét kèo real em không thấy rằng mình nhục cặc hả óc vậy, war được vài ba trận thắng cứ tưởng mình hot war anh đẹp cười ỉa máu lồn vô bản mặt mày, nứng quá thì đi kiếm đĩ mà chơi chứ ở đấy mà ngông hết phần thiên hạ cop ngôn của gg thì câm mẹ cái mõm vào đi anh lên đây để bày tỏ sự ngu dốt của tao để cho cái nhân cách lồn của mày thấy tao không như xưa nữa con phò bập bẹ bước vào sàn war mà dám xưng oai ngôn mày từ phụ khoa hay vì mà chả có dame gì với anh giạy bé có cần anh em tao rap cho mày nghe ko con phò ngụ ngôn kia ả tiện tỳ dơ bẩn em núp dưới háng anh tụng kinh gõ câu ngôn như ruồi muỗi bay qua mặt anh và để anh em tao bóp chết moẹ em ngồi nhai đi nhai lại về cái ngôn phụ khoa của e mà anh tức nước vỡ bờ cầm chổi chọc nát lồn em, em cầu xin anh tha cho cái mạng chó rách của mày chứu ngồi đáy mà nhả mấy cái ngôn tầm thường anh mày vẫn đủ trình để đáp lại mấy cái ngôn rẻ rách mà mày gõ ra đĩ mẹ mày đừng để bố đào mồ quốc mã ba họ tám sông lỗ lồn nhà mày đừng để bố địt từ trên cao địt xuống từ phát cuối đến phát đầu tiên địt phải địt như bố mày địt từ mùa hạ sang đông cái lồn mẹ mày có phải lồn axit lồn khít như lồn trâu khô lồn khôn dái chó lồn bó dái người cái lồn mẹ mày có phải đêm nào cũng nhảy sexy như con điếm cave quái thai mồm hôi nách mồm thối con lồn thô tục con lồn trà đá thuỷ tinh đục vô cái mu lồn tinh trùng mày, con lồn một tạ con lồn bóng rổ con lồn bóng bàn lọt sao nồi cháo đang sôi sùng sục cắt lồn mày ra thả vào làm cháo",
+    "Cái loại như em mẹ đẻ ra đau lồn não đúng là toàn cứt người ta nói còn đéo hiểu tiếng người kìa đụ mẹ cái loại nứng lồn thì phanh lồn ra bà mày cho mấy chục con chó ghẻ ra địt cho nát lồn mày nè con tao nhân nhượng là mày lấn tới hả địt mẹ cái loại não toàn tinh trùng trộn với cứt nứng thì dùng sex toy hay ra đường phanh lồn ra cho mấy thằng già địt ý cái bản mặt mày còn đéo bằng mặt con đĩ bị địt cho rách lồn trong nhà thổ kìa mặt dày thì dày vừa thôi để người ta dày với não ủng nước toàn cứt với tinh trùng, tinh trùng với trứng của bố mẹ mày chắc không tệ đến nỗi đẻ ra đĩ như mày đâu bà lại lấy gậy đập nát lồn mày tử cung nát làm trăm mảnh trình chị đủ để tét nát mu lồn em nha cưng  nhờ đĩ lồn đê tiện như e đẻ ra đau lồn lại vô tích sự Sống mà sân si đê tiện như thế sau này cũng có lúc bị đập nát cái ảnh đại diện thôi em à sống cũng phải để người ta nể chứ bé ngu thì ngu vừa vừa thôi có cần chị tét nát mu lồn nhét cứt vào não cho nghĩ thông suốt lại không bé để cho xã hội người ta đến nhà đáp cứt vào cái bản mặt đê tiện đéo bằng 1 con đĩ bị địt rách lồn như mày chắc bố mẹ xấu hổ hộ bé ơi tội cho bố mẹ mang nặng đẻ đau 9 tháng 10 ngày đẻ ra đứa con đê tiện mặt dày đéo bằng đĩ đứng đường như mày Đừng tưởng chị hiền mà em cứ được đà lấn tới nha cưng đã bảo cút thì tự vác cái lồn mày đi mẹ đi  Chị thân thiện nắm nên nà đừng để chị nóng lên nà e khum có cứk mè ăng đou nhó Lôi cáii lồn thâm hơn dái chó của bé lên đây nói chuyện hẳn hoi với chị nào  Chánnn thế bé ơi:((( Lôi bản mặt đê tiện sân si nứng lồn của bé lên đây nch zuii zẻ nèooo babe đọc địa chỉ chị ship cho bé ít bô mà đội lên đầu nà Bé khum thít bô thì chị ship cko bé mấy cân trà xanh dưỡng lồn bé nkaa nhớ uống để lồn bớt thâm bớt sân sii đii nkaa:33 Hayy nà chị ship cho bé ít sextoy thông nát cáii lồn bé nkaa hư waaa sau này cứt không có mà đớp vào mõm đou nkaaa bé vác cái mu lồn lên đây nch hẳn hoi với chị đi bé. Vài ba cái ngôn xàm lồn lủng cà lủng củng của bé mà đòi so sánh với chị ư?? Mơ mà ngủ kìa",
+    "Dit con di me may s m oc cut den noi bi cha Dzi chui vay em oi =)). May an khong ngoi roi qua, het viec lam nen di chui phai khong? Neu may deo co viec gi lam thi may dat m/e may di ra ngoai duong voi may, xong 2 m/e con tui may lot do nhau ra ma d/j/t nhau giua duong cho do nhan roi. Ngay xua tao deo co viec gi lam nen tao phai hay di qua nha m/e may de ru ba lam tro do kiem tien song qua ngay day. V",
+    "nè thang chos, ra nghe bo noi nay, ngay xua m/e con mat trinh non cung la vi bo day, roi m/e con dai ia ra con cung la do bo day, roi m/e may sinh ra may nhu mot thang quai thu, moi lan cho bu tao phai dut cu vao trong mom may vi con m/e may khong co vu",
+    "Hnhu hom  nay chị nghe được cái tin đồn thất thoái tuyệt tình con d/i~ bà già mày không có tiền mua băng vệ sinh tới cái thời khắc đỉnh điểm rụng dâu tới tháng t/ử cung âm đạo con d/i/m/e mày chảy huyết canh m/á/u tươi ra như cái sông mê công phân bố chia ngã ra mấy tỉnh đồng bằng sông cửu long nhìn tùm lum sẵn tiện để tao khui cái chuyện năm xưa gia môn mày bán nước theo giặc luôn một thể nha con phản quốc mày nhìn cái thân thể điêu hoa chet đứng trong khói lửa nhả ra cái ngữ nào cũng không đủ khả năng thấm da thấm thịt chị mày không mà lên đây gõ túi bụi rồi thiên hạ nhị vào đánh giá chả ra cái hệ thống gì nghe tin chị gõ cái sớ ngôn thất kinh bát quái như kinh thánh của chúa phân bố cho nhân tộc nghe xong chân tay bủn rủn run như chưa tháo máy run từ cái bàn quan con bóng chos bà già mày cố trụ cho tới ngày tao thuê cái xe rồng đưa tang chôn cất cho con m/e mày làm đám tang nha🤪🤪",
+    "Thiên truy ngũ giác gõ ra mấy câu như xói xỉa vào trong mặt thiên hạ đang xem mày diễn tuồng lan và điệp đem mấy câu từ này lên với chốn quan tọa như lời tâm thư gửi tới gia môn như lời cảnh báo d/i/m/e mày sắp bị chính đức con mang tên kim ke đẻ ra chôn sống đào nguyệt đạo nhồi nhét vào anh mày thấy mà ngán ngẫm cái cách gắn ghép chữ nghĩa không rành mạch của con mặt l/o/n mày bị anh giải ra pháp trường xử tử công khai cầm cái nồng súng được tỉa bắn sởn da đầu làm cho dân chúng bàng hoàng vì trước mặt anh đây là con yêu quái đang làm xằm làm bậy nguy danh oai phong lẫm liệt khoáy đảo chốn càng khôn cái trình gà mờ tịt ra mà cũng dám lên đây tỉ thí so tài cao thấp khiến tâm trí nó hạn hẹp gõ như đang ói mửa vào chén cơm manh áo của con d/i/m/e nó đi xin ăn la lết cái thân thể đi cầu may vận rủi để về nuôi nó cho nó thất học xấu hổ với bạn bè ở nhà làm nhục nhã gia môn ngũ hầu phong tọa lâu la như mày anh đây vung cao thanh gươm c/h/ặ/t lìa thân thể thành hai khúc thịt tươi dục xuống dưới bên cảng nhà rồng hiện cái thân thể điêu tàn chet điêu đứng của mày lên nhờ sự cứu giúp tương trợ của quan văn tướng võ triều đình mà cũng hô hào tên tuổi khoe mẽ chiến tích bị gõ cho bục đầu cái bao biện lí do như đứa trẻ lên ba đi học bị bạo lục học đường tự kỉ bỏ học đi bán vé số mưu sinh kiếm sống làm cái nghề dơ bẩn của thiên hạ khinh thiên tứ hải💢‼️",
+    "tk óc lồn mày ra anh mày chửi mày cho nghe mà học hỏi này con đĩ óc lợn mày trốn đâu rồi con chó mày chốn nổi không mày sợ chạy anh rồi à sợ thì bảo anh một câu chứ sao phải chốn",
+    "mày xem anh mày chửi mày mà học hỏi này con đĩ ngu đú thì ngu như con chó ý cầm ba cái ngôn xàm đòi đọ à oai với mạng xã hội tưởng mình ngầu à",
+    "mẹ mày bị tao cưỡng hiếp hôm qua ý mẹ mày còn đưa lồn chó liếm nữa ý con lộ link nữa ý xem không cái lồn mẹ mày thâm xì à",
+    "mày óc cái lồn mà đúng không cúi xuống kiếm giày năn nỉ tao đi tao tha kkk anh tha cho mày mày đừng đi sủa bạy nha con ngu ngục óc lồn",
+    "mày ẳng gì dị con đĩ sao mày gõ chậm thế nghe nói mày sợ tao nên mày gõ chậm đúng không tao biết mà sợ thì bảo anh anh tha cho",
+    "ê mày nghe bảo mày thèm cứt tao hả đúng không thấy cno bảo",
+    "Tr ơi mày gõ sớ sao bâyh mày qua mày nhây có dòng z hả anh cấm mày nhây mà mày gõ sớ từ đây đến tối cho anh anh mà thấy mày câm là anh phán tội chết cho cả dòng họ mày",
+    "thiên thời địa lợi nhân hòa anh đây đứng vinh quang dẫm đạp con đĩ mẹ mày từng ngày",
+    "Tr ơi anh đạp đổ sự nghiệp mày xuống anh đi lên mà thằng vô danh bần cùng nghèo hèn bẩn bựa chả được cái mẹ gì ngoài cái mõm xạo lồn hả",
+    "đụ con đĩ mẹ mày nghe trời thiên lệnh đức tao bay xuống đây bóp vô cái lồn mẹ mày nè",
+    "Mày gõ nhây là cái đỉ mẹ mày bị anh đụ rách màn chinh thay chinh mới liền tin hơn đụ con đĩ mẹ mày sao tao phỉa mạnh mẽ với một đối thủ yếu kém như mày",
+    "mày run cặc chưa con tk óc chóa mày tin tao cho mày xuống âm phủ gặp hắc bạch vô thường để cầm cái lưỡi hái tử thần xiên con cặc mày ra cho tụi tao nướng vất cho con chó nhà mày nhai khôg vậy :))",
+    "mày đoán xem thử xem cái tốc độ đó của mày có thể ăn được tao không, chậm vậy sao cứu được con đĩ mẹ mày nhanh lên đi chứ:)))",
+    "Tr ơi mày gõ như đống tro tàn cốt mã sao có 1 ngôn mà mày lặp lại liên thuyên chả có gái mẹ gì cả để anh sợ ngôn gì ko có đầu có kết gõ xàm gõ điên chả ra cái hệ thống phèn chua của cả gia đình tổ tiên mày bị anh moi ruột quăng xuống sông hoàng hà rửa sạch quân thù dưới đất của quân thù",
+    "mày cầm 3 cái ngôn copy của mày gõ với anh hả bị anh đạp vô cái họng dái mày ở bên bờ đường a cầm súng tỉa búng vô cái lỗ họng thối mẹ mày ngoài lề đường cn đĩ mẹ mày óc cac~~ bị anh bem dồn 1 góc cạnh của cái bướm mẹ mày thâm như dái lợn sắp nghẻo nhà tao mà con đĩ ngu ăn boài sống qua ngày giúp tăng thêm trình độ ăn hại của mày ~~~",
+    "đừng bực bội chứ con nít con noi về học đi đừng đú đởn ớt đỏ chứng tỏ em đang cay đừng nói những lời em đang gặp phải chứ  không có ăn học rồi nên nói chuyện bị ngáo hay do mẹ mày bại liệt não nên sinh ra thằng con bị khờ ngu học phát ngôn những câu bị xã hội xa lánh ruồng bỏ tẩy chay con gái mẹ mày lết ngoài đường bú phân bò để tránh đói qua ngày",
+    "mày bị óc cứt hay sao z hả mà t nói m dell hiểu hay bố phải nhét cứt vào đầu m thì m mới thông hả con óc lồn ơi lêu lêu thằng ngu không làm gì được cay anh kìa ơ hay óc chó ơi m sủa mạnh mẽ lên sao lại bị dập rồi oc chó ko trình lên đây sủa mạnh mẽ lên anh chơi mày cả ngày mà ơ hay óc chó ơi m sủa mạnh mẽ lên sao lại bị dập rồi Một lũ xam cu lên đây đú ửa ngôn thì nhạt như cái nước lồn của con đỉ mẹ cm v hăng lên đi con mẹ mày bị t xé rách mu sao chối",
+    "tao có noti cn boài con lồn sợ tao:))) tí bố cap úp tbg:)) hình ảnh cn bẻm con lồn bị chà đạp:)) úi cái cn giẻ rách:))) con chó làm mẫu sủa cha mày coi tí đi con lồn thằng nghịch tử sao m giết cha m thế cn lồn m nỡ đút con cặc vào cái lồn hết tinh dịch của má m vậy con lồn",
+    "con đĩ mẹ mày bị tao cầm đinh ba xiên chết tại chỗ thằng bố mày ôm hận tao qua báo thù cho con mẹ nó còn không xong bị tao cầm phóng lợn xiên qua đầu của bố mày máu rơi như tinh trùng bố của mày bắn vào lỗ lồn mẹ mày",
+    "cn đỉ chó vô danh bị tao gõ dồn mày ra một góc cn đú war hoảng loạn đi cầu cứu thằng bố mày thương con qua hỏi tội tao bị tao phóng xe đâm chết cả nhà mày đầu rơi lả tả như cách thằng bố mày ném viên gạch vào đầu mẹ mày",
+    "anh đây là bẳng tổ khai thiên một tay nhưng đầu con đĩ mẹ mày xuống sông hoàng hà chứu đĩ mẹ mày lên đây cầm cái ngữ bồng sơn lan xơ gan cổ trướng mà so tài cao thấp với anh",
+    "gõ chậm như chó ý cx đòi gõ à con mả mẹ mày con óc lồn ngu ngục ăn cứt chết  mẹ mày đi con đĩ gõ nổi vs tụi anh nổi mấy ngày không mà đòi sài con laptop ghẻ mà cũng đòi đú à con oc heo lồn mẹ m bị tao địt cho chết mẹ mày ý con đĩ qua ba mày bị đâm lòi ruột ra ngoài á không bt mày có hấng không con ngu ngục bất hiếu làm đc địt gì đâu mà oai óc cứt giám kèo với tụi anh không mà oai mình tao đủ cân cả nhà mày luôn đó con đĩ  ngu ngục ăn cứt tao đk con ngu heheh yêu em lắm đấy xin hãy gõ nhanh lên tí đi chậm quá rồi đó",
+    "Mày xảo biện 1 hồi là anh lấy nước anh rửa tội cho cả gia đình mày bằng nước thánh thiên liêng từ đầu nguồn bị anh đái lên não nè",
+    "con ngu ngục cặc đag màn vs tụi t mà :)) nhma cái đụ mẹ nó sớ nó như con cặc á nó đòi dạy đời ai vậy tk ngu mồ côi à hay sao hả tk ngu ê này có gì khác khôg á tk óc chó kìa :)",
+    "ngồi nghe nè đụ mẹ mày ngồi cầm giấy bút ký tên bán nước cho vật thủy còn dám lên đây cho tài cao thấp với tao hả",
+    "Tr ơi thế thái nhân sinh như nữ oa nương nương lấy đá vá trời vá sao vá nhầm dô não gái mẹ mày hả cn ôn thú phèn lồn ơi mình tin anh chặt xác mày quăng xuống sông nin rửa tội ngàn đời ko em hả tr ơi anh cầm khăn quàng sanh thắt cổ mày mà",
+    "mày gõ ba cái ngữ từ tám phương tám hướng đem lên đây ra thế hào hùng tao tướng đầu sở trăm ngàn trận thâng ai mà ngờ đâu ba cái đồng ngôn từ thời tống mang lên đây định làm trò hài cho thiên hạ nó cười rầm rộ hay là con đi mẹ mày múa kiếm trước cổng chợ để mà mưu sinh kiếm sống",
+    "sợ quá sợ quá cái loz hồng dở giọng show ngôn quèn hay gì ))= kể cả cái quần rách đôi của mấy con phò phèn trúa múa máy trong bar club cũng đéo phèn bằng cái ngôn cóp mạng rồi lôi ra tap người khác như ai đó đâu ha. hay lại cần anh mày nhét vô đầy họng mày con cặc của anh thì m mới chịu câm mõm chó của m lại à? Ngôn thì không thấy toàn thấy giở ra là nói người ta tung ngôn tung war các thứ, nói thật chứ ngôn đéo gì toàn sài đi sài lại cố để chống cự cho bớt nhục cái mã tướng, cái bản chất ngông ngông của mấy bọn trẩu mới mọc lông mu chứ oai oai cái đếc gì, mẹ hài ỉa vãi lờ kaka ngôn tap cùi thế thì có mấy em mầm non mới sợ nên cứ tap bao giờ không tap được thì đội mẹ cái đầu b lên cho bớt nhục nha loz hồng óc chó nghịch tử sát hại cha đẻ bị tao gõ dồn cho die con mẹ mày luôn chứ ở đó mà đú với tao hả thằng chó đẻ ăn cứt của mình bị tao bắt gặp mày xấu hổ quá nên nhảy lầu tự tử ba mẹ mày thấy vậy tự tử theo thằng con óc chó",
+    "container nó mất lái nó lại ùi vào cái lồn con đĩ mẹ mày đó con nghiệt súc. Đã ngu thì câm mẹ mõm lồn lại cho người ta thương chứ đừng có xàm cặc nừa nạt nừa mỡ cho người ta ghét, lời mày thốt ra hãm lồn đến mức gây tổn hại cho bầu không khí này nên không nói được gì tốt đẹp thì thôi dẹp con mẹ mày đi, sống đéo từ tế thì tử vong mẹ đi cho đỡ chật đất. Nói ít nhưng hiểu nhiều chứ giống loài máu lồn nhiều hơn máu não như mày thì nói nhiều cũng chả hiểu được bao nhiêu đâu con đồn lì a thật kinh tởm cho cho những con người xung quanh mày, được bú buổi trai nên ra dáng con phò trước mặt mọi người, gái đã nứng rồi thì banh lồn ra tao gạ cho mười anh địt nát lồn mày nha con đĩ của thế giới, mày bị thiếu ăn hà suốt ngày húp tinh trùng vậy con phò quốc dân?trong bầu không khí ô nhiễm của mày tạo ra đã làm trái đất sắp bị ô nhiễm mức nghiêm trọng nên tao sẽ chặt xác mày ra thành từng mành rồi đầu mày tao sẽ cho chó gặm đến lòi hai con mắt lồn của mày ra còn lồn mày thì tao sẽ đá bay ra khỏi vũ trụ này rồi đá văng cái nếp ngông cặc của mày ra khỏi thế giới này păi con uống dâm thủy thay cơm nha con lồn mãi mãi liếm chân dòng họ nhà tao",
+    "con gái mẹ mày bị tao chịch bắn tinh như khẩu 6 nòng vào lỗ lồn mẹ mày đến nỗi toạc bướm con gái mẹ mày phải tắc đái nên đái bằng mồm bị xã hội kì thị xa lánh con gái mẹ mày tự ái nên thắt cổ tự tử cha mẹ mày thấy thương xót cho nó không muốn để cn gái mẹ nó  mình dưới địa ngục nên nhảy lầu tự tử rơi xuống đất nát bét lên đầu còn bị đàn chim ỉa lên xác của cha mẹ mày",
+    "mày là thằng con bất hiếu sát hại cha mẹ đẻ của mày bị tao bắt được tung lên web của những thằng nghịch tử bị chúng nó ghét quá tìm nhà mày đánh mày như chó khiến mày liệt cặc đéo đái được phải đái bằng mồm họ hàng ruồng bỏ mày không nhận nuôi mày vì mày đái bằng mồm mày hối hận khi sát hại cha mẹ mày nên nhảy lầu tự tử đầu đập vào tường văng ra bãi cứt chó mới vừa rơi từ đít chó xuống đất 🤣🤣 :))",
+    "Bộ lúc ông trời thả não mày cầm ô che à hay máu kinh tràn lên hoà cùng với máu não mày vậy? Trời ơi nhìn cái não mày kia, sao mà nó có thể trơn tru, láng mịn, không một vết nhăn thế nhỉ? Đại não và tất cả các thành phần trong não mày không phát triển à? Bằng tất cả sự văn minh thành thật mong mày thả lòng cơ nhai, khép hai hàm lại vì phát ngôn của mày gây ảnh hưởng thiếu tích cực đến chất lượng không khí lắm! Thật thú vị tạo nên báo cáo cho tổ chức y khoa thế giới của một trường hợp thai nhi được sinh ra với bộ não rất ở trong bụng mẹ ví dụ điển hình đó là mày đó thứ ôn lồn não phẳng ạ.Lưu ý: đừng cố văn minh vì một con đĩ ngu lồn như mày không thể hiểu nổi đâu",
+    "t kể mày nghe nè con người yêu m ý t chịch nó lúc đầu t hôn đá lưỡi nó rồi t xé quần áo nó ra t xoa bú vú rồi qua t liếm móc lồn ngiu m đó t lúc đầu cọ vô lồn ny mày rồi dần dần tao đút vào kịch liệt con ny m rên la thảm thiết trong vô vọng",
+    "ngu chưa kìa thg phế vật bị oto cán nát đầu mày mùi hôi nồng nặc như cách tao bắn tinh dịch vào lỗ âm đạo mẹ mày đến tràn ra như mưa lũ sóng thần mẹ mày phải liếm sạch để đc sống",
+    "có trình để có được sự ủng hữu sơn tĩnh lại gọi cho anh lm nháy nút lưỡi vs nó không thể thay đổi nội m hả bác năm mới giáp đi học đi tin t có một cái tên được chú trọng đến việc của bạn thân mến mà không cần thiết của m bên trong nhóm nó khó khăn cho t coi là kẻ bám vào thành phố Hồ Chí làm j z tr ng coi trọng công nghiệp hoá đuma ảnn mạng lưới phân",
+    "gõ mà tưởng đâu mày đi cóp sớ từ đẩu đâu về đem qua đây trình bày lên còn tụi anh đây câu nào câu đó đều tăm tắp còn làm lại mày luôn á phải đi cầu cứu mấy con ba gai qua lại đây gõ chung không hồi tử nạn ta nói ha con đĩ mẹ mày cây khô thì tô màu lá chứ đâu có cái tá điền hèn hạ như con đĩ mẹ mày sáng bốc chọp cứt non ngồi ăn như ch ết đói cái thời 1945 giặc qua xâm lượt mà rượt đuổi con đĩ mẹ mày lên tới ngay cái đường cao tốc mà cái tính bốc đồng xạo lồn xe hơi 4 bánh nó c án ngang cái chân phải gãy làm đôi đâu con mọi rợ nó gõ sớ diễn loạn lên mà cái ngữ thì như đ ấm vô lồn bà già nó trước khi qua đời không dị á nói không sai con bất hiếu",
+    "con đồng tính luyến ái sang đen con bóng lẹo cái để cái tên bé ba mà có cây đinh ba ở dưới háng đéo biết mắc cỡ lên đây kiếm chuyện thị thi để cho anh mày nổi trận lôi đình m lôi đầu con đ ỉ m ẹ mày ra xét xử mà đứng trước cái vành móng ngựa mà tay chân run lẩy bẩy không nói nên lời mà cúi đầu cắm cổ thành khẩn khai báo từng cái tội trạng ra trước mặt công chúng rồi nghe toà tuyên án nhận được cái bản án tư? hình rồi hai dòng lệ rơi trên gò má nhìn mặt không khác gì con cá thác lác luôn",
+    "nhìn người ta gõ mà không một miếng run sợ nôn ra câu nào là dồn dập sát thương lên cơ thể con người mày câu đó chứ ai như mặt 🐶 mày lấp ló dưới cống hửi mùi rac' như mấy con chớp nhát không dám bậc lại ai đó cái loại ba gai như mày người ta chưa chia năm sẻ bảy lên hên cho cái cuộc sống lâm đi bia đát của gia môn mày dữ lắm rồi đó chắc con gái mẹk mày đẻ mà không xem ngày xem tháng nên oan gia nghiệp chướng đẻ ra cái con nqu văn dốt lý như mày đó con đi~ lòn nghĩ sao người ta gõ ra câu nào cũng thấm đậm mùi mau' trên cơ thể ma' mày còn mày gõ thì như nước đổ lá môn nước xối đầu vịt",
+    "tao gõ vừa nhanh vừa lẹ mà còn không sai chính tả còn nhìn lại cái sớ mày gõ sai lên sai xuống như cái bọn nghèo nàn không được h"
+]
+def handle_treoso():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    try:
+        ck = handle_input("Nhập Cookie Facebook", M)
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = handle_input("Nhập ID Box", C)
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+        
+        while True:
+            delay = handle_input("Nhập thời gian delay (giây)", B)
+            try:
+                delay = float(delay)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{G}Đang nhây sớ...", G)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, messages_treoso, delay)
+        else:
+            print_status("Không thể lấy user_id hoặc fb_dtsg từ cookie!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")
+def handle_nhaychet():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    try:
+        ck = handle_input("Nhập Cookie Facebook", M)
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = handle_input("Nhập ID Box", C)
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+        
+        while True:
+            delay = handle_input("Nhập thời gian delay (giây)", B)
+            try:
+                delay = float(delay)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{R}Bắt đầu nhây tới chết...", R)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, messages_deadly, delay)
+        else:
+            print_status("Không thể lấy user_id hoặc fb_dtsg từ cookie!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")
+
+messages_icon = [
+    "CN ME MAY🤣🤙",
+    "TK NGU🤣🤙",
+    "MAU KO🤣🤙",
+    "SUSA MAU🤣",
+    "NHANH KO🤣🤙",
+    "CHMA AK🤣🤙",
+    "DUOI ROI KIA🤣🤙",
+    "DIT ME MAY🤣🤙",
+    "SUA MAU DE🤣🤙",
+    "LOAN LUAN AK🤣🤙",
+    "MET AK E🤣🤙",
+    "SĨ GÁI AK🤣🤙",
+    "TK TOC🤣🤙",
+    "MIEN LAI KIA🤙🤙",
+    "ÂKKÂKKAK🤣🤙",
+    "MO COI AK🤣🤙",
+    "TK NGU🤣🤙",
+    "SUA CAI DB🤣🤙",
+    "HANG DR🤣🤙",
+    "KKKKK🤣🤙",
+    "DC KO E🤣🤙",
+    "R NUN🤣🤙",
+    "AN HOI AK🤣🤙",
+    "TK DB🤣🤙",
+    "OC CHO KIA🤣🤙",
+    "TK OC BOAI🤣🤙",
+    "ÂKKKAKAK🤣🤙",
+    "HAI V EM🤣🤙",
+    "THG NGHICH TU🤣🤙",
+    "KÂKKAKKKK🤣🤙",
+    "M CHAM KIA🤣🤙",
+    "HAI VAI LO🤣🤙",
+    "SON DE🤣🤙",
+    "CHILK DE🤣🤙",
+    "MET AH🤣🤙",
+    "sua de🤣🤙",
+    "Le de🤣🤙",
+    "Ngu v🤣🤙",
+    "Co di🤙🤙",
+    "le ei🤣🤙",
+    "Cham v🤣🤙",
+    "Co de🤣🤙",
+    "Cui v🤣🤙",
+    "Mau ei🤣🤙",
+    "Cn cho🤣🤙",
+    "Cam a🤣🤙",
+    "R nun🤣🤙",
+    "Keng cai🤣🤙",
+    "Ot a🤣🤙",
+    "Keng cai🤣🤙",
+    "Sua le:))🤣🤙",
+    "Oc oi🤣🤙",
+    "Cn cho🤣🤙",
+    "Le dc k🤣🤙",
+    "Ngu a🤣🤙",
+    "Nhanh ti🤣🤙",
+    "Xng nun🤙🤙",
+    "Log jz🤣🤙",
+    "Nhai a🤣🤙",
+    "Camm ha🤣🤙",
+    "Loan vey🤣🤙",
+    "Chill cai🤣🤙",
+    "Tao nhanh vcl🤣🤙",
+    "May sao🤣🤙",
+    "Len di🤣🤙",
+    "Cn di🤣🤙",
+    "Cn me may🤣🤙",
+    "manh ko🤣🤙",
+    "m yeu mak🤣🤙",
+    "di me may🤣🤙",
+    "va phat ko🤣🤙",
+    "chan v e🤣🤙",
+    "hhhh🤣🤪",
+    "r x🤣🤙",
+    "Le me v🤣🤙",
+    "Oc cho🤣🤙",
+    "Cay a🤣🤙",
+    "Thk c🤣🤙",
+    "Dui v🤣🤙",
+    "123 sua🤣🤙",
+    "Nhai hoai🤣🤙",
+    "May ma🤣🤙",
+    "Cai thk ngu🤣🤙",
+    "Lam jz🤣🤙",
+    "🤣🤣🤙",
+    "Cay r🤣🤙",
+    "Can ot a🤣🤙",
+    "Hieu lun🤣🤙",
+    "Ngung a🤣🤙",
+    "Nghi luc len🤣🤙",
+    "Sua jz🤣🤙",
+    "Ai cay v🤣🤙",
+    "Sao do con🤣🤙",
+    "Thk beo🤣🤙",
+    "Lgbt a🤣🤙",
+    "Lo lo:))🤣🤙",
+    "Ei cn bede🤣🤙",
+    "Si gai kia🤣🤙",
+    "Oc cac🤣🤙",
+    "Le eii🤣🤙",
+    "Thk bem🤣🤙",
+    "Dc k v🤣🤙"
+]
+def handle_icon():
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print_banner(speed=0.0000000000001)
+    try:
+        ck = handle_input("Nhập Cookie Facebook", M)
+        if not ck:
+            print_status("Cookie không được để trống!", "error")
+            return
+
+        idbox = handle_input("Nhập ID Box", C)
+        if not idbox:
+            print_status("ID Box không được để trống!", "error")
+            return
+        
+        while True:
+            delay = handle_input("Nhập thời gian delay (giây)", B)
+            try:
+                delay = float(delay)
+                if delay < 0:
+                    print_status("Delay không thể âm!", "error")
+                    continue
+                break
+            except:
+                print_status("Vui lòng nhập số hợp lệ!", "error")
+
+        user_id, fb_dtsg, rev, req, a, jazoest = get_uid_fbdtsg(ck)
+        if user_id and fb_dtsg:
+            print_boxed(f"{G}Đang nhây icon...", G)
+            send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, messages_icon, delay)
+        else:
+            print_status("Không thể lấy user_id hoặc fb_dtsg từ cookie!", "error")
+            
+    except Exception as e:
+        print_status(f"Lỗi: {str(e)}", "error")
+def send_messages(user_id, fb_dtsg, rev, req, a, ck, idbox, content, delay, is_group=True, single_message=False):
+    ssl_context = ssl.create_default_context(cafile=certifi.where())
+    ssl_context.options |= (ssl.OP_NO_SSLv2 | ssl.OP_NO_SSLv3 | ssl.OP_NO_TLSv1 | ssl.OP_NO_TLSv1_1)
+    ssl_context.check_hostname = True
+    ssl_context.verify_mode = ssl.CERT_REQUIRED
+    
+    transport = httpx.HTTPTransport(
+        verify=ssl_context,
+        retries=5,
+    )
+    
+    cookie_jar = httpx.Cookies()
+    for cookie_part in ck.split(';'):
+        if '=' in cookie_part:
+            name, value = cookie_part.strip().split('=', 1)
+            cookie_jar.set(name, value, domain='facebook.com')
+    
+    limits = httpx.Limits(max_keepalive_connections=10, max_connections=30, keepalive_expiry=60.0)
+    
+    with httpx.Client(
+        transport=transport,
+        cookies=cookie_jar,
+        follow_redirects=True,
+        timeout=30.0,
+        limits=limits
+    ) as client:
+        client.headers.update({
+            'Accept': '*/*',
+            'Accept-Encoding': 'identity',
+            'Connection': 'keep-alive',
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Host': 'www.facebook.com',
+            'Origin': 'https://www.facebook.com',
+            'Referer': f'https://www.facebook.com/messages/t/{idbox}',
+            'User-Agent': "python-http/ Jogos 27.0"
+        })
+
+        message_index = 0
+        while True:
+            timestamp = int(datetime.datetime.now().timestamp() * 1000)
+
+            if not a:
+                a = "1"
+            if not req:
+                req = "1b"
+
+            if single_message:
+                message_content = content
+            else:
+                message_content = content[message_index % len(content)]
+
+            payload = {
+                'action_type': 'ma-type:user-generated-message',
+                'body': message_content,
+                'client': 'mercury',
+                'author': f'fbid:{user_id}',
+                'author_email': '',
+                'coordinates': '',
+                'timestamp': str(timestamp),
+                'timestamp_absolute': 'Today',
+                'timestamp_relative': datetime.datetime.now().strftime('%H:%M'),
+                'timestamp_time_passed': '0',
+                'is_unread': False,
+                'is_cleared': False,
+                'is_forward': False,
+                'is_filtered_content': False,
+                'is_spoof_warning': False,
+                'source': 'source:chat:web',
+                'source_tags[0]': 'source:chat',
+                'status': '0',
+                'offline_threading_id': str(timestamp),
+                'message_id': str(timestamp),
+                'ephemeral_ttl_mode': '0',
+                'manual_retry_cnt': '0',
+                '__user': user_id,
+                '__a': a,
+                '__req': req,
+                '__rev': rev,
+                'fb_dtsg': fb_dtsg
+            }
+            
+            if is_group:
+                payload["thread_fbid"] = idbox
+            else:
+                payload["specific_to_list[0]"] = "fbid:" + idbox
+                payload["specific_to_list[1]"] = "fbid:" + user_id
+                payload["other_user_fbid"] = idbox
+
+            try:
+                if single_message:
+                    print(f"\n╭{'─' * 60}╮")
+                    print(f"│         Đang Gửi Tin Nhắn Đến Box: {idbox}{' ' * (24 - len(idbox))}│")
+                    print(f"├{'─' * 60}┤")
+                else:
+                    print(f"\nĐang gửi tin nhắn đến box: {idbox} - Nội dung: {payload['body']}")
+
+                response = client.post('https://www.facebook.com/messaging/send/', data=payload)
+
+                if response.status_code == 200:
+                    if single_message:
+                        print(f"├{'─' * 60}┤")
+                        print(f"│                Tin Nhắn Đã Gửi Thành Công !{' ' * 16}│")
+                        print(f"╰{'─' * 60}╯\n")
+                    else:
+                        print(f"Tin nhắn đã gửi thành công!")
+                else:
+                    if single_message:
+                        print(f"│  Gửi Thất Bại: {response.status_code}{' ' * 38}│")
+                        print(f"╰{'─' * 60}╯\n")
+                    else:
+                        print(f"Gửi thất bại: {response.status_code}")
+
+                print(f"Đang chờ {delay} giây trước khi gửi tiếp...")
+                time.sleep(delay)
+
+                if not single_message:
+                    message_index = (message_index + 1) % len(content)
+
+            except httpx.RequestError as e:
+                if single_message:
+                    print(f"\n│  Lỗi Kết Nối: {e}{' ' * (45 - len(str(e)))}│")
+                    print(f"╰{'─' * 60}╯\n")
+                else:
+                    print(f"Lỗi kết nối: {e}")
+                if wait_for_network():
+                    continue
+            except Exception as e:
+                if single_message:
+                    print(f"\n│ Lỗi không xác định: {e}{' ' * (36 - len(str(e)))}│")
+                    print(f"╰{'─' * 60}╯\n")
+                else:
+                    print(f"Lỗi không xác định: {e}")
+def wait_for_network(max_attempts=3, wait_time=5):
+    for attempt in range(max_attempts):
+        try:
+            socket.create_connection(("www.google.com", 80), timeout=5)
+            return True
+        except (socket.gaierror, socket.timeout, OSError):
+            print(f"Không có kết nối mạng, thử lại lần {attempt + 1}/{max_attempts} sau {wait_time} giây...")
+            time.sleep(wait_time)
+    return False
+
+def get_uid_fbdtsg(ck):
+    try:
+        headers = {
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+            'Accept-Encoding': 'gzip, deflate',
+            'Accept-Language': 'en-US,en;q=0.9,vi;q=0.8',
+            'Connection': 'keep-alive',
+            'Cookie': ck,
+            'Host': 'www.facebook.com',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'none',
+            'Sec-Fetch-User': '?1',
+            'Upgrade-Insecure-Requests': '1',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (like Gecko) Chrome/122.0.0.0 Safari/537.36'
+        }
+        
+        response = requests.get('https://www.facebook.com/', headers=headers)
+        
+        if response.status_code != 200:
+            print(f"Status Code >> {response.status_code}")
+            return None, None, None, None, None, None
+                
+        html_content = response.text
+        
+        user_id = None
+        fb_dtsg = None
+        jazoest = None
+        
+        script_tags = re.findall(r'<script id="__eqmc" type="application/json[^>]*>(.*?)</script>', html_content)
+        for script in script_tags:
+            try:
+                json_data = json.loads(script)
+                if 'u' in json_data:
+                    user_param = re.search(r'__user=(\d+)', json_data['u'])
+                    if user_param:
+                        user_id = user_param.group(1)
+                        break
+            except:
+                continue
+        
+        fb_dtsg_match = re.search(r'"f":"([^"]+)"', html_content)
+        if fb_dtsg_match:
+            fb_dtsg = fb_dtsg_match.group(1)
+        
+        jazoest_match = re.search(r'jazoest=(\d+)', html_content)
+        if jazoest_match:
+            jazoest = jazoest_match.group(1)
+        
+        revision_match = re.search(r'"server_revision":(\d+),"client_revision":(\d+)', html_content)
+        rev = revision_match.group(1) if revision_match else ""
+        
+        a_match = re.search(r'__a=(\d+)', html_content)
+        a = a_match.group(1) if a_match else "1"
+        
+        req = "1b"
+            
+        return user_id, fb_dtsg, rev, req, a, jazoest
+            
+    except requests.exceptions.RequestException as e:
+        print(f"Lỗi Kết Nối Khi Lấy UID/FB_DTSG: {e}")
+        if wait_for_network():
+            return get_uid_fbdtsg(ck)
+        
+    except Exception as e:
+        print(f"Lỗi: {e}")
+        return None, None, None, None, None, None
+
+if __name__ == "__main__":
+    try:
+        if check_password():
+            main_menu()
+    except KeyboardInterrupt:
+        print(f"\n{BR}{R}╭{'─'*50}╮")
+        print(f"{BR}{R}│ {Y}Đã dừng tool đột ngột! Vui lòng chạy lại {R}│")
+        print(f"{BR}{R}╰{'─'*50}╯")
+        sys.exit()
