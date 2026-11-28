@@ -1,0 +1,58 @@
+import requests
+import re
+import json
+import time
+import os
+from pystyle import Colors, Colorate
+
+def clear():
+    os.system("cls" if os.name == "nt" else "clear")
+
+def get_participants(cookie, thread_id):
+    url = f"https://mbasic.facebook.com/messages/read/?tid={thread_id}"
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Cookie": cookie
+    }
+    res = requests.get(url, headers=headers)
+    uids = list(set(re.findall(r'fbid=(\d+)', res.text)))
+    return uids
+
+def change_nickname(cookie, thread_id, uid, nickname):
+    url = "https://www.facebook.com/messaging/save_thread_nickname/?dpr=1"
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Cookie": cookie,
+        "Content-Type": "application/x-www-form-urlencoded"
+    }
+    data = {
+        "nickname": nickname,
+        "participant_id": uid,
+        "thread_id": thread_id
+    }
+    res = requests.post(url, headers=headers, data=data)
+    if res.status_code == 200:
+        print(f"✅ Đổi biệt danh UID {uid} → {nickname}")
+    else:
+        print(f"❌ Lỗi đổi biệt danh UID {uid}: {res.status_code}")
+
+def main():
+    clear()
+    print(Colorate.Horizontal(Colors.red_to_yellow, "=== 🧠 TOOL ĐỔI BIỆT DANH TOÀN BOX MESSENGER ==="))
+    cookie = input("🍪 Nhập cookie Facebook: ").strip()
+    thread_id = input("💬 Nhập ID box (thread_id): ").strip()
+    nickname = input("📝 Nhập biệt danh muốn đổi cho tất cả: ").strip()
+    delay = float(input("⏱ Delay mỗi lần đổi (giây, nên để 1–2s): ").strip())
+
+    print("🔍 Đang quét danh sách thành viên trong box...")
+    members = get_participants(cookie, thread_id)
+    print(f"📦 Tìm thấy {len(members)} thành viên!")
+
+    for uid in members:
+        change_nickname(cookie, thread_id, uid, nickname)
+        time.sleep(delay)
+
+    print("\n🎉 Hoàn tất đổi biệt danh toàn bộ thành viên!")
+
+if __name__ == "__main__":
+    main()
